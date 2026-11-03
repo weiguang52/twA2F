@@ -8,6 +8,20 @@
 
 # twA2F · Audio2Face → 机器人表情桥接服务
 
+## 区域提示词表情（开发分支）
+
+最新提示词服务基线 `c0d1636` 上新增区域合成与完整90Hz导出，详见 [区域接口说明](a2f_tts_motion_bridge/docs/PROMPT_REGION.md)。机器人自身左右侧；指定区域之外保留调用方基线，说话时可保护嘴角和下颌。
+
+```bash
+python -m a2f_tts_motion_bridge.entrypoints.generate_prompt_face \
+  --prompt '请轻轻闭上左眼，保持2秒。' --region left_eyes --output /path/new_motion.npy
+# 已启动现有提示词服务时，通过gRPC获取完整90Hz文件：
+python -m a2f_tts_motion_bridge.entrypoints.prompt_region_client \
+  --prompt '抬起右眉，保持1.5秒' --region right_brows --output-dir /path/new_result
+```
+
+明确完整命令使用快速语法；复杂中英文描述需配置本地Qwen权重及文本模型环境。输出是程序化动作计划执行及区域叠加，未训练新的表情网络。在线RPC接受固定基线；动态语音基线使用Python API。开发测试与人工自然度/真机验收分别记录，未自动部署服务。
+
 ## 2026-10-23：结构化局部眉眼动作
 
 新增 `local_actions`：明确左右侧、强度、起势/保持/释放和定时顺序，覆盖目标通道但不改口型，眨眼最后处理。

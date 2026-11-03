@@ -6,6 +6,7 @@ import time
 import grpc
 from ..motion_core.standalone_face import PromptFacePlanner, PromptFaceSession
 from ..motion_core.fast_face_prompt import parse_fast_face
+from ..motion_core.prompt_region import RegionPromptSession
 from ..protocol.voiceagent_generated import ActionImageMediaStream_pb2 as pb
 from ..protocol.voiceagent_generated import ActionImageMediaStream_pb2_grpc as rpc
 
@@ -24,12 +25,15 @@ class PromptFaceService(rpc.VoiceAgentServicer):
             if req.audio_chunk or not req.end_of_stream:
                 raise ValueError('Send one audio-free request with end_of_stream=true')
             meta = dict(req.meta)
-            if set(meta)-{'prompt', 'face_plan', 'export_fps', 'segment_ms'}:
+            if set(meta)-{'prompt', 'face_plan', 'export_fps', 'segment_ms', 'region', 'baseline_dofs', 'speech_gate', 'cancel_at_s'}:
                 raise ValueError('Unknown prompt-face meta field')
             if ('prompt' in meta) == ('face_plan' in meta):
                 raise ValueError('Provide exactly one of prompt or face_plan')
             route = 'plan'
             if 'prompt' in meta:
+                if any(k in meta for k in ('region','baseline_dofs','speech_gate','cancel_at_s')):
+                    from ..motion_core.prompt_context import validate_prompt_context
+                    validate_prompt_context(meta['prompt'])
                 plan = parse_fast_face(meta['prompt']) if self.fast_prompts else None
                 route = 'fast_grammar'
                 if plan is None:
@@ -40,7 +44,9 @@ class PromptFaceService(rpc.VoiceAgentServicer):
                         plan, _ = self.planner.parse(meta['prompt'])
             else:
                 plan = meta['face_plan']
-            session = PromptFaceSession(plan, request_id)
+            regional=any(k in meta for k in ('region','baseline_dofs','speech_gate','cancel_at_s'))
+            session = (RegionPromptSession(plan,request_id,meta) if regional
+                       else PromptFaceSession(plan, request_id))
             for segment in session.segments(int(meta.get('export_fps', 30)), int(meta.get('segment_ms', 640))):
                 if not context.is_active():
                     return
