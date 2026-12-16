@@ -41,7 +41,7 @@ def _recorder_array(
     *,
     width: Optional[int] = None,
 ) -> np.ndarray:
-    if not items:
+    if len(items) == 0:
         if frame_count > 0 and width != 0:
             raise ValueError(
                 f"recorder series is empty for {frame_count} native frames"

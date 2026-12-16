@@ -1,16 +1,16 @@
-## 独立提示词表情路径
-
-可选 `--fast-prompts`：明确中文单动作整句走严格语法快速路径，复杂描述回退 Qwen3；不配置模型时未匹配指令报错。不是新训练的表情模型。配置、支持范围与限制见 [快速提示词说明](a2f_tts_motion_bridge/docs/FAST_PROMPTS.md)。
-
-新增独立 `prompt_face_server`：提示词或结构化计划 → 13 DOF，不依赖音频或 A2F 推理。
-沿用现有 gRPC ACTION/NPY 分段输出；支持微笑、皱眉、抬眉、眨眼及程度/有限情感修饰。
-启动、输入协议、边界与测试见 [独立提示词表情说明](a2f_tts_motion_bridge/docs/STANDALONE_PROMPT_FACE.md)。两个运动源需由调用方互斥选择。
-
 # twA2F · Audio2Face → 机器人表情桥接服务
 
-## 区域提示词表情（开发分支）
+## 中文指令转表情（T2F）
 
-最新提示词服务基线 `c0d1636` 上新增区域合成与完整90Hz导出，详见 [区域接口说明](a2f_tts_motion_bridge/docs/PROMPT_REGION.md)。机器人自身左右侧；指定区域之外保留调用方基线，说话时可保护嘴角和下颌。
+日常语音继续使用 A2F。上游识别出明确动作指令后，可向独立 T2F 服务发送文本，例如“先把双眼闭紧两秒，再微笑三秒钟”。生成器输出完整的 90 Hz、13 DOF 轨迹。左右方向按机器人自身定义。上游负责选择运动源和控制权切换。
+
+- 标准中文直接解析，可在 CPU 上指定强度、起落速度、毫秒时长、先后或并行关系。
+- 口语未命中时，可用经过 LoRA 训练的 Qwen3-0.6B 改写动作，再由同一套语法验证和执行。拒绝时整句无动作输出。
+- [中文快速路径、服务与可视化](a2f_tts_motion_bridge/docs/FAST_PROMPTS.md) · [训练步骤与实测报告](a2f_tts_motion_bridge/docs/ZH_REWRITE.md) · [结构化动作协议](a2f_tts_motion_bridge/docs/STANDALONE_PROMPT_FACE.md)
+
+## 区域提示词表情
+
+提示词路径支持区域合成和完整 90 Hz 导出，详见 [区域接口说明](a2f_tts_motion_bridge/docs/PROMPT_REGION.md)。机器人自身左右侧；指定区域之外保留调用方基线，说话时可保护嘴角和下颌。
 
 ```bash
 python -m a2f_tts_motion_bridge.entrypoints.generate_prompt_face \
@@ -20,7 +20,7 @@ python -m a2f_tts_motion_bridge.entrypoints.prompt_region_client \
   --prompt '抬起右眉，保持1.5秒' --region right_brows --output-dir /path/new_result
 ```
 
-明确完整命令使用快速语法；复杂中英文描述需配置本地Qwen权重及文本模型环境。输出是程序化动作计划执行及区域叠加，未训练新的表情网络。在线RPC接受固定基线；动态语音基线使用Python API。开发测试与人工自然度/真机验收分别记录，未自动部署服务。
+在线 RPC 接受固定基线，动态语音基线使用 Python API。旧版 Qwen 完整计划生成器仍可单独使用。动作由程序化轨迹与区域叠加生成，真机与人工自然度需另行验收。
 
 ## 2026-10-23：结构化局部眉眼动作
 

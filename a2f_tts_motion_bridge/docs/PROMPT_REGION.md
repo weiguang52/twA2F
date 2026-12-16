@@ -17,13 +17,12 @@ Use `--region left_eyes`, `right_brows`, `both_mouth`, `upper_face`, etc. to
 restrict channel ownership further. An action with no overlap is rejected.
 Sides always mean robot left/right, not viewer left/right.
 
-Exact commands use the existing grammar documented in FAST_PROMPTS.md.
-For unmatched descriptions, configure `--base /operator/local/qwen3 --device
-cuda:1`; the model environment needs the existing text-face dependencies.
-The model's structured plan is validated with the same schema as the grammar.
-Output metadata records the planner route; it does not prove semantic accuracy.
-Without a configured model, unsupported grammar raises an error rather than
-guessing a motion. A validated plan JSON is also accepted with `--plan`.
+For Chinese commands, see [FAST_PROMPTS.md](FAST_PROMPTS.md). Direct
+commands use a strict parser. Configure both `--base` and
+`--rewrite-adapter` for colloquial Chinese. The local adapter rewrites
+unmatched action clauses in one batch. Its result must pass the same parser.
+With just `--base`, the original Qwen structured planner remains available.
+A validated plan JSON is also accepted with `--plan`.
 
 ## Composition with a moving face
 
@@ -80,11 +79,10 @@ Regional segments partition one absolute fixed-rate timeline. Their timestamps
 concatenate to the same complete clip regardless of segment size. Segment
 frame counts can differ by one from independently rounded legacy segments;
 the payload time arrays and `segmentation_clock=global_fixed_rate` are
-authoritative. The pre-existing request path is unchanged when none of the
-new keys is provided. No server is automatically started or replaced.
+authoritative. With a Chinese rewrite adapter, every text request uses this clock
+and defaults to 90 Hz, even when no region is specified. The plan-only service
+keeps its original clock and defaults. The client reports the planner source
+and the standard prompt when provided by the server.
 
-The regional/CLI paths reject known negation, conditional and quotation
-contexts before invoking the planner. This conservative check is not complete
-natural-language understanding: unsupported descriptions may still require a
-validated plan or further semantic evaluation. It does not apply to the legacy
-RPC path, whose existing behavior remains documented separately.
+The CLI and text RPC reject known negation, conditional and quotation contexts
+before model inference. The caller must route ordinary conversation separately.

@@ -41,7 +41,8 @@ def generate(address,prompt,output_dir,region='all',baseline=None,speech_gate=0.
     if values.shape!=(len(times),13) or not np.isfinite(values).all() or not np.allclose(np.diff(times),1/90,atol=3e-6):
         raise ValueError('Invalid returned trajectory')
     with (out/'motion_90hz.npy').open('xb') as f:np.save(f,full,allow_pickle=True)
-    report={'prompt':prompt,'region':region,'segments':len(chunks),'frames':len(times),'export_fps':90,
+    report={'prompt':prompt,'source':full['meta'].get('planner_source'),
+        'standard_prompt':full['meta'].get('standard_prompt'),'region':region,'segments':len(chunks),'frames':len(times),'export_fps':90,
         'duration_ms':full['meta']['segment_end_ms'],'output':str(out/'motion_90hz.npy')}
     (out/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
     return report

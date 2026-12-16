@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T2F · 中文表情审阅</title>
+<style>
+:root{color-scheme:dark;--bg:#10181d;--surface:#19262c;--line:#304149;--fg:#e9f1f1;--soft:#9fb4ba;--mint:#9de1c6}
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:1280px;padding:22px 30px 28px;margin:auto}header,.row,.chips,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.spread{justify-content:space-between}header{margin-bottom:20px}h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:.04em}
+h1 b{color:var(--mint);font:600 21px ui-monospace,monospace;letter-spacing:.08em;border-right:1px solid var(--line);padding-right:18px;margin-right:17px}
+h2{font-size:16px}button,select,input{font:inherit;color:inherit}button,select{background:#23353e;border:1px solid #3b515d;cursor:pointer;border-radius:9px;padding:8px 15px}
+button:disabled,select:disabled{cursor:default;opacity:.5}button:enabled:hover{border-color:var(--mint)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.accent{background:var(--mint);color:#0e3430;font-weight:650;border:none}.accent:enabled:hover{background:#b9f4db}
+form{flex-wrap:nowrap}form input{flex:1;min-width:0;background:#10191f;border:1px solid #39525e;padding:13px 15px;border-radius:10px;font-size:17px}
+form button{padding:14px 23px}.chips{gap:7px;margin-top:12px}.chips button{padding:5px 11px;font-size:13px;color:#bcd2d7;background:transparent}
+.chips button[aria-pressed=true]{color:var(--mint);background:#213934;border-color:#467360}
+.panel{border:1px solid var(--line);border-radius:15px;overflow:hidden;background:var(--surface)}
+label,.minor,small{font-size:13px;color:var(--soft)}.request{padding:15px 17px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1.63fr) minmax(330px,1fr);gap:14px;align-items:start}
+.visual{position:relative;overflow:hidden;background:#13232b}canvas{display:block;width:100%;height:auto}
+#face{margin:-4.8% 0 -3%}.caption{position:absolute;bottom:15px;left:18px;font-size:12px;color:#afc4c9}.tag{position:absolute;top:14px;right:16px;color:#b5d4d4;font-size:12px}
+.controls{padding:15px 17px;border-top:1px solid var(--line)}.controls button,.controls select{padding:6px 12px;font-size:14px}
+input[type=checkbox],input[type=range]{accent-color:var(--mint)}#seek{width:100%;margin:13px 0 10px}#clock,output,.tag,.ms{font:13px/1.4 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+aside{display:grid;gap:12px}.box{padding:16px 19px}.sub{color:var(--soft);font-size:13px;line-height:1.7}
+#standard{font-size:18px;font-weight:550;margin:6px 0 10px;overflow-wrap:anywhere}#status{margin-top:9px;min-height:21px}
+.error{color:#ffac95}.pill{color:var(--mint);font-size:13px;border-radius:20px;background:#243f39;padding:3px 10px}
+#actions{display:grid;gap:6px}.action{color:#a7bec4;font-size:13px;display:grid;grid-template-columns:minmax(84px,1fr) 1.25fr 68px;align-items:center;gap:8px}
+.action span:last-child{text-align:right;font-variant-numeric:tabular-nums}.action.active{color:var(--mint)}
+.rail,.bar{position:relative;overflow:hidden;background:#30424a;height:6px;border-radius:6px}.rail i,.bar i{position:absolute;background:#70939e;top:0;bottom:0;border-radius:5px}
+.active .rail i,.bar i{background:var(--mint)}.bar::after{content:"";position:absolute;width:1px;left:50%;height:100%;background:#d9e9e897}
+.bar.jaw::after{display:none}.channel{display:grid;grid-template-columns:100px 1fr 45px;gap:8px;align-items:center;line-height:1.75;font-size:13px;color:#bed0d5}
+.channel output{text-align:right}.channel:nth-child(5),.channel:nth-child(9),.channel:nth-child(13){margin-top:6px}
+#channels{margin-top:9px}.stack{margin-top:11px}footer{margin-top:16px;color:var(--soft);font-size:13px}
+@media(max-width:800px){main{padding:13px}.grid{grid-template-columns:1fr}header{margin-bottom:13px}header .minor{display:none}h1{font-size:19px}.request{padding:12px}form button{padding:12px}form input{font-size:15px;padding:12px 10px}.caption{bottom:5px;left:9px;font-size:10px}.tag{font-size:11px;right:10px;top:8px}.controls{padding:11px}.row{gap:7px}.action{grid-template-columns:88px 1fr 72px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1><b>T2F</b>中文表情审阅</h1><span class="minor">Qwen3-0.6B · LoRA　/　90 Hz　/　13 个自由度</span></header>
+<section class="panel request">
+<form id="form"><input id="text" maxlength="256" required autocomplete="off" aria-label="中文表情指令" value="先把双眼闭紧两秒，再微笑三秒钟"><button class="accent" id="go">生成表情</button></form>
+<div class="chips" id="examples"><span class="minor">试一试</span></div>
+</section>
+<div class="grid">
+<section class="panel">
+<div class="visual"><canvas id="face" width="1000" height="660" aria-label="由生成结果直接驱动的机器人正面示意"></canvas>
+<span class="caption">正面视角 · 画面左侧是机器人的右侧</span><span class="tag" id="frames">90 Hz · 13 DOF</span></div>
+<div class="controls">
+<div class="row spread"><div class="row"><button class="accent" id="play" disabled>播放</button><button id="prev" disabled aria-label="上一帧">−1 帧</button><button id="next" disabled aria-label="下一帧">+1 帧</button>
+<select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option></select></div><output id="clock">0.00 / 0.00 s</output></div>
+<input type="range" id="seek" min="0" max="1" step="0.001" value="0" disabled aria-label="时间轴">
+<div class="row spread"><div class="row"><label><input type="checkbox" id="loop" checked> 循环播放</label><label><input type="checkbox" id="neutral"> 中性轮廓</label></div><span id="frame" class="minor">无动作</span></div>
+</div>
+</section>
+<aside>
+<section class="panel box" aria-live="polite">
+<div class="row spread"><span class="sub" id="route">等待指令</span><span class="pill" id="elapsed">— ms</span></div>
+<p id="standard">生成后查看标准指令</p>
+<div id="actions"></div>
+<p class="sub" id="status" role="status">可直接输入中文口语，双侧按机器人自身方向。</p>
+</section>
+<section class="panel box"><div class="row spread"><h2>通道数值</h2><span class="minor">归一化 · 0 — 1</span></div><div id="channels"></div></section>
+</aside>
+</div>
+<footer>预览读取服务实际生成的 90 Hz NPY。耗时包括解析、改写与轨迹生成，不含传输和页面绘制。仅作软件审阅，未连接机器人。</footer>
+</main>
+<script>
+/* NPY_DECODER */
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),ctx=$('face').getContext('2d');
+const neutral=A2F.NAMES.map(n=>n==='jaw_y'?0:.5),clamp=x=>Math.max(0,Math.min(1,x));
+let data=null,time=0,playing=false,last=0,busy=false;
+const bars=[],actions=[];
+const labels={smile:'微笑',raise_brow:'抬眉',frown:'皱眉',close_eye:'闭眼',open_eye:'睁大眼',squint:'眯眼',blink:'眨眼',wink:'眨眼',sad_brow:'悲伤眉'};
+/* FACE_DRAWING */
+function child(parent,name,text='',style=''){
+    const node=document.createElement(name);node.textContent=text;node.className=style;parent.append(node);return node;
+}
+for(const [i,label] of A2F.LABELS.entries()){
+    const row=child($('channels'),'div','','channel');
+    child(row,'span',label).title=A2F.NAMES[i];
+    const bar=child(row,'div','',i===12?'bar jaw':'bar');
+    bars.push({fill:child(bar,'i'),value:child(row,'output')});
+}
+function render(){
+    const s=data?A2F.sample(data,time):{index:0,values:neutral};
+    drawFace(s.values);
+    s.values.forEach((v,i)=>{
+        const ref=neutral[i],bar=bars[i];
+        bar.value.textContent=v.toFixed(3);
+        bar.fill.style.left=Math.min(v,ref)*100+'%';
+        bar.fill.style.width=Math.abs(v-ref)*100+'%';
+    });
+    $('frame').textContent=data?'第 '+(s.index+1)+' / '+data.n+' 帧':'无动作';
+    $('clock').textContent=time.toFixed(2)+' / '+(data?.duration||0).toFixed(2)+' s';
+    $('seek').value=time;
+    for(const a of actions)a.row.classList.toggle('active',time*1000>=a.start&&time*1000<a.end);
+}
+function playback(run){
+    playing=!!data&&run;
+    if(playing&&time>=data.duration)time=0;
+    $('play').textContent=playing?'暂停':'播放';last=performance.now();
+}
+function clear(){
+    data=null;time=0;actions.length=0;playback(false);$('actions').replaceChildren();
+    for(const id of ['play','prev','next','seek'])$(id).disabled=true;
+    $('elapsed').textContent='— ms';$('frames').textContent='90 Hz · 13 DOF';render();
+}
+function show(next){
+    data=next; time=0;
+    for(const id of ['play','prev','next','seek'])$(id).disabled=false;
+    $('seek').max=data.duration;
+    $('frames').textContent='90 Hz · '+data.n+' 帧';
+    const m=data.meta;
+    $('standard').textContent=m.standard_prompt;
+    $('route').textContent=m.planner_source==='zh_rewrite'?'口语改写 → 快速解析':'直接命中快速路径';
+    $('elapsed').textContent=(m.generation_s*1000).toFixed(1)+' ms';
+    for(const a of m.face_plan){
+        const start=a.offset_ms,end=start+a.attack_ms+a.hold_ms+a.release_ms;
+        const row=child($('actions'),'div','','action');
+        const side={left:'左',right:'右',both:''}[a.side];
+        child(row,'span',side+labels[a.action]+' '+Math.round(100*a.strength)+'%');
+        const rail=child(row,'div','','rail'),piece=child(rail,'i');
+        piece.style.left=start/data.duration/10+'%';piece.style.width=(end-start)/data.duration/10+'%';
+        child(row,'span',(start/1000).toFixed(2)+' s');
+        row.title='开始 '+start+' ms · 起势 '+a.attack_ms+' ms · 保持 '+a.hold_ms+' ms · 释放 '+a.release_ms+' ms';
+        actions.push({row,start,end});
+    }
+    $('status').textContent='右侧为开始时间，悬停查看各阶段时长。';
+    render();playback(true);
+}
+async function generate(){
+    if(busy)return;
+    const text=$('text').value.trim();if(!text)return;
+    busy=true;clear();$('go').disabled=true;$('text').disabled=true;
+    for(const b of $('examples').querySelectorAll('button')){b.disabled=true;b.setAttribute('aria-pressed',String(b.dataset.prompt===text))}
+    $('status').className='sub';$('status').textContent='正在生成…';$('standard').textContent=text;$('route').textContent='正在解析';
+    try{
+        const res=await fetch('/motion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text}),signal:AbortSignal.timeout(15000)});
+        if(!res.ok)throw Error(await res.text());
+        const next=A2F.prepare(A2F.parse(await res.arrayBuffer()));
+        if(next.outOfRange||Math.abs(next.fps-90)>.1)throw Error('输出通道或采样率异常。');
+        show(next);
+    }catch(e){
+        clear();$('route').textContent='未生成动作';$('status').className='error';
+        $('status').textContent=e instanceof TypeError||e.name==='TimeoutError'?'服务暂时无法连接，请检查隧道或稍后重试。':e.message;
+    }finally{
+        busy=false;$('go').disabled=false;$('text').disabled=false;
+        for(const b of $('examples').querySelectorAll('button'))b.disabled=false;
+    }
+}
+const examples=[
+    ['先闭眼再微笑',$('text').value],['左眉与右眼','把左眉挑起来同时把右眼闭上'],
+    ['调皮眨眼','调皮地眨眨右眼睛'],['眯眼微笑','一边眯眼一边笑'],
+    ['三段动作','先挑一下右眉，接着笑一笑，最后眨下眼睛'],
+    ['直接解析','轻轻闭上左眼，保持两秒'],['否定指令','请不要眨眼'],['日常聊天','今天天气怎么样']
+];
+for(const [title,prompt] of examples){
+    const b=child($('examples'),'button',title);b.dataset.prompt=prompt;b.title=prompt;
+    b.onclick=()=>{$('text').value=prompt;generate()};
+}
+$('form').onsubmit=e=>{e.preventDefault();generate()};
+$('play').onclick=()=>playback(!playing);
+$('seek').oninput=()=>{time=+$('seek').value;last=performance.now();render()};
+$('neutral').onchange=render;
+function step(n){if(!data)return;playback(false);time=data.times[Math.min(data.n-1, Math.max(0,A2F.sample(data,time).index+n))];render()}
+$('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);
+document.addEventListener('keydown',e=>{
+    if(!data||['INPUT','BUTTON','SELECT'].includes(e.target.tagName))return;
+    if(e.code==='Space'){e.preventDefault();playback(!playing)}
+    if(e.code==='ArrowLeft')step(-1);
+    if(e.code==='ArrowRight')step(1);
+});
+function animate(t){
+    if(playing&&data){
+        time+=Math.max(0,t-last)/1000*Number($('speed').value);last=t;
+        if(time>=data.duration){if($('loop').checked)time%=data.duration;else{time=data.duration;playback(false)}}
+        render();
+    }
+    requestAnimationFrame(animate);
+}
+render();requestAnimationFrame(animate);generate();
+</script>
+</body>
+</html>

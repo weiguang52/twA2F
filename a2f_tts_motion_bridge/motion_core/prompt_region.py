@@ -1,7 +1,7 @@
 """Prompt planning and region-scoped, baseline-preserving facial trajectories."""
 import math
 import numpy as np
-from .fast_face_prompt import parse_fast_face
+from .face_rewrite import resolve_prompt
 from .standalone_face import PromptFaceSession, face_targets
 from .settings import MOTOR_CFG
 
@@ -15,14 +15,14 @@ for _side in ('left','right','both'):
 REGIONS['upper_face']=REGIONS['both_brows']+REGIONS['both_eyes']
 
 
-def plan_prompt(prompt, planner=None):
-    plan=parse_fast_face(prompt)
-    source='fast_grammar'
-    if plan is None:
-        if planner is None:raise ValueError('Prompt needs a configured planner; no exact grammar match')
-        plan,_=planner.parse(prompt);source='qwen3'
-    # Validate the neural and grammar routes through the same constructor.
-    return RegionFaceTrack(plan),source
+def plan_prompt(prompt, planner=None, *, rewriter=None):
+    result = resolve_prompt(prompt, planner=planner, rewriter=rewriter)
+    return RegionFaceTrack(result.plan), result.source
+
+
+def _smooth(x):
+    x = np.clip(x, 0., 1.)
+    return x*x*(3.-2.*x)
 
 
 class RegionFaceTrack:
@@ -43,13 +43,36 @@ class RegionFaceTrack:
     @property
     def duration_s(self):return self.session.duration_ms/1000.
 
-    def _delta(self,t):
-        if self.cancel_at_s is not None and t>=self.cancel_at_s:
-            age=(t-self.cancel_at_s)/self.cancel_release_s
-            x=min(1.,max(0.,age));weight=1-x*x*(3-2*x)
-            pose=self.session.sample(self.cancel_at_s)
-        else:pose=self.session.sample(t);weight=1.
-        return np.array([pose[k]-MOTOR_CFG[k]['neutral'] for k in NAMES])*weight
+    def _deltas(self, times):
+        # Evaluate a whole vector per action. The scalar session is authoritative
+        # for the previous pose at interruptions (including same-start ties).
+        sample = times if self.cancel_at_s is None else np.minimum(times, self.cancel_at_s)
+        delta = np.zeros((len(times), len(NAMES)), dtype=np.float64)
+        events = sorted(self.session.track.actions, key=lambda a: (a['start'], a['order']))
+        for event in events:
+            if not event['strength']:
+                continue
+            start = event['start']
+            rows = np.flatnonzero(sample >= start)
+            if not len(rows):
+                continue
+            age = sample[rows] - start
+            attack = event['attack_ms']/1000
+            hold = event['hold_ms']/1000
+            release = event['release_ms']/1000
+            rise = _smooth(age/attack)
+            fall = _smooth((age-attack-hold)/release)
+            previous = self.session.sample(start)
+            for name, target in event['target'].items():
+                if name not in self.channels:
+                    continue
+                col = NAMES.index(name)
+                pose = np.where(age < attack, previous[name]+(target-previous[name])*rise,
+                                NEUTRAL[col]+(target-NEUTRAL[col])*(1.-fall))
+                delta[rows, col] = pose-NEUTRAL[col]
+        if self.cancel_at_s is not None:
+            delta *= (1.-_smooth((times-self.cancel_at_s)/self.cancel_release_s))[:, None]
+        return delta
 
     def apply(self,times,baseline=None,speech_gate=None):
         times=np.asarray(times,dtype=np.float64)
@@ -61,14 +84,11 @@ class RegionFaceTrack:
         gate=np.zeros(len(times)) if speech_gate is None else np.asarray(speech_gate,dtype=np.float64)
         if gate.shape!=(len(times),) or not np.isfinite(gate).all() or np.any((gate<0)|(gate>1)):
             raise ValueError('Speech gate must be finite N in [0,1]')
-        result=base.copy()
-        for row,t in enumerate(times):
-            delta=self._delta(float(t))
-            for name in self.channels:
-                i=NAMES.index(name)
-                scale=1-gate[row] if 'mouth' in name or name=='jaw_y' else 1.
-                result[row,i]=np.clip(base[row,i]+delta[i]*scale,0.,1.)
-        return result
+        delta = self._deltas(times)
+        for i, name in enumerate(NAMES):
+            if 'mouth' in name or name == 'jaw_y':
+                delta[:, i] *= 1.-gate
+        return np.clip(base + delta, 0., 1.)
 
     def export(self,fps=90,baseline=None,speech_gate=None,duration_s=None):
         from .motion_recorder import SessionRecorder
@@ -86,15 +106,23 @@ class RegionFaceTrack:
         end_ms=round(duration*1000)
         times=build_segment_times(0,end_ms,fps)
         values=self.apply(times,baseline,speech_gate)
-        recorder=SessionRecorder()
-        for t,row in zip(times,values):
-            motors=dict(zip(NAMES,row))
-            features=dict(jaw_open=motors['jaw_y'],mouth_round=0.,mouth_wide=0.,mouth_left_right=0.,
-                upper_face_activity=0.,eye_activity=0.,blink_like=0.)
-            recorder.append_frame(float(t),np.zeros(169),features,motors)
-        payload,n=build_payload_from_recorder(recorder,0,end_ms,session_id='prompt-region',segment_index=0,
-            emotion='neutral',intensity=0.,is_final=True,export_fps=fps)
-        payload['motor_values_30fps']=values.astype(np.float32)
+        # The native prompt clock already equals the requested clock. Fill the
+        # synthetic series in bulk and retain the shared A2F payload contract.
+        from .settings import NUM_FEATURES
+        recorder = SessionRecorder()
+        n = len(times)
+        recorder.frame_times = times
+        recorder.motor_values = values.astype(np.float32)
+        recorder.base_motor_values = recorder.motor_values
+        recorder.weights = np.zeros((n, NUM_FEATURES), dtype=np.float32)
+        recorder.features = np.zeros((n, 7), dtype=np.float32)
+        recorder.features[:, 0] = values[:, NAMES.index('jaw_y')]
+        recorder.audio_rms = np.zeros(n, dtype=np.float32)
+        recorder.speech_gate = np.zeros(n, dtype=np.float32)
+        recorder.emotion_vectors = np.zeros((n, 26), dtype=np.float32)
+        recorder.emotion_bias_scales = np.zeros(n, dtype=np.float32)
+        payload, _ = build_payload_from_recorder(recorder, 0, end_ms, session_id='prompt-region',
+            segment_index=0, emotion='neutral', intensity=0., is_final=True, export_fps=fps)
         # Existing preview tools use audio length as the clip duration.
         # An explicitly silent auxiliary track preserves their time contract.
         payload['audio_16k_mono']=np.zeros(round(end_ms*16),dtype=np.float32)
@@ -108,7 +136,8 @@ class RegionFaceTrack:
 
 class RegionPromptSession:
     """Opt-in RPC adapter. Fixed caller pose; dynamic baselines use apply()."""
-    def __init__(self,plan,session_id,meta):
+    def __init__(self,plan,session_id,meta, *, resolved=None):
+        self.resolved = resolved
         from .local_actions import strict_json,identifier
         self.session_id=identifier(session_id)
         self.track=RegionFaceTrack(plan,meta.get('region','all'),
@@ -129,11 +158,15 @@ class RegionPromptSession:
         import copy
         from ..outputs.npy_segment_exporter import ActionSegment,payload_to_npy_bytes
         from ..outputs.segment_timeline import build_segment_times
+        if isinstance(export_fps,bool) or export_fps not in (30,90):
+            raise ValueError('Export fps must be 30 or 90')
         if type(segment_ms) is not int or not 1<=segment_ms<=10000:
             raise ValueError('segment_ms must be integer 1..10000')
         duration_ms=self.track.session.duration_ms
         times=build_segment_times(0,duration_ms,export_fps)
         full=self.track.export(export_fps,np.tile(self.base,(len(times),1)),np.full(len(times),self.gate))
+        if self.resolved is not None:
+            full['meta'].update(planner_source=self.resolved.source, standard_prompt=self.resolved.standard)
         for i,start in enumerate(range(0,duration_ms,segment_ms)):
             end=min(start+segment_ms,duration_ms);final=end==duration_ms
             # One absolute export clock across all segments: no cumulative

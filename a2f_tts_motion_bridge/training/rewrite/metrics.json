@@ -1,0 +1,463 @@
+{
+  "device": "NVIDIA GeForce RTX 4090",
+  "python": "3.10.20",
+  "training": {
+    "format": "zh-face-rewrite-v1",
+    "base_files": {
+      "model.safetensors": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+      "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+      "config.json": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd"
+    },
+    "template": "把口语改写成标准表情指令，非指令输出拒绝。\n口语：{}\n标准：",
+    "hidden_size": 1024,
+    "rows": 18000,
+    "trainable_params": 5046272,
+    "sha256": "a1da0a13e1dac08a26fd4fdfcb7c087046d8db8e04326662dfc5b8ebcf36e67a",
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "torch": "2.7.1+cu118",
+    "device": "cuda:0",
+    "memory_fraction": 0.18,
+    "batch": 20,
+    "accumulate": 2,
+    "epochs": 2,
+    "rank": 8,
+    "lr": 0.0002,
+    "seed": 132,
+    "step": 900,
+    "epoch": 2,
+    "loss": 0.0011948235287531537,
+    "seconds": 390.7073489180766,
+    "peak_bytes": 3771764224
+  },
+  "adapter_sha256": "f58b26abdb5051acdb7881cde9dd2bd9198d87f094720173c5169a8812af3299",
+  "sets": {
+    "acceptance.tsv": "563035f0c18307a23fa7696680f309edbe24e6fe14aaab11d895bb41a0f33e54",
+    "challenge.tsv": "a248a2c1493bcecd2362bc1a05d302d867b8a658a8a28014669bd77a86751ab3",
+    "development.tsv": "8313d458ba1f49aaff1662ee45eaccb63dec03953c4ad2d4503ccb2d621fa286",
+    "extra_checks.tsv": "b504324bc62a33c3c691c075240510480f1fab669bc126949e069b1c1f997017",
+    "holdout.tsv": "fd1dfdfe675c086c215889ecb8b588aef431a99f0a55a8513f4362fbf57942dc",
+    "reviewed.tsv": "e154723412174bcc63b86a21abb251c489f32f742bc10fbe0eee897597e541e1",
+    "transfer.tsv": "66c77f72fb5ed065568cb0c72d4d8e25a0680dd113a462160456ea3255430097"
+  },
+  "combined_sha256": "697d4068d4ef5e1207dc2b442ba37b364c156570b63c2f8cf7b47121c0c437dd",
+  "first_holdout": {
+    "correct": 43,
+    "positive": 50,
+    "refused": 5,
+    "false_positives": 0,
+    "negative": 50,
+    "multi_succeeded": 13,
+    "multi": 13,
+    "p95": 181.43822899999998,
+    "errors": [
+      [
+        "两条眉毛都向上提一下",
+        "抬眉",
+        "Rewriter declined this instruction"
+      ],
+      [
+        "小助手麻烦合一下眼睛呀",
+        "闭眼",
+        "Non-command, unsupported or ambiguous context"
+      ],
+      [
+        "麻烦你把眼睛睁得圆一点",
+        "轻微睁大眼",
+        "明显睁大眼"
+      ],
+      [
+        "右侧那只眼睛眨一下就可以了",
+        "眨一下右眼",
+        "Non-command, unsupported or ambiguous context"
+      ],
+      [
+        "请把眼睛眯成细细的一条缝",
+        "眯眼",
+        "轻微眯眼"
+      ],
+      [
+        "能不能把你的眉毛都扬起来，强度65%",
+        "抬眉强度65%",
+        "Rewriter declined this instruction"
+      ],
+      [
+        "再来个眨眼动作吧",
+        "眨眼",
+        "Incomplete action sequence"
+      ]
+    ]
+  },
+  "first_transfer": {
+    "correct": 99,
+    "positive": 100,
+    "refused": 1,
+    "false_positives": 0,
+    "negative": 65,
+    "multi_succeeded": 30,
+    "multi": 30,
+    "p95": 252.561227,
+    "errors": [
+      [
+        "请你眨一下两只眼呗",
+        "眨眼",
+        "Rewriter declined this instruction"
+      ]
+    ]
+  },
+  "repeats": 3,
+  "load_s": 9.312424856703728,
+  "regression": {
+    "rewrite": {
+      "n": 1791,
+      "positive": 927,
+      "negative": 864,
+      "correct": 927,
+      "parsed": 927,
+      "triggered": 0,
+      "semantic": 1.0,
+      "valid": 1.0,
+      "routes": {
+        "reject": 864,
+        "zh_rewrite": 927
+      },
+      "all_positive_ms": {
+        "n": 927,
+        "p50": 122.829073,
+        "p95": 199.15219899999994,
+        "p99": 236.10915612000005,
+        "worst": 321.432643,
+        "mean": 128.0742865544768
+      },
+      "ms": {
+        "plan_ms": {
+          "n": 927,
+          "p50": 121.413843,
+          "p95": 197.47194819999996,
+          "p99": 233.93517596000007,
+          "worst": 319.759169,
+          "mean": 126.62597857281554
+        },
+        "trajectory_ms": {
+          "n": 927,
+          "p50": 0.938665,
+          "p95": 1.4111154,
+          "p99": 1.6485550000000002,
+          "worst": 11.297095,
+          "mean": 1.013010792880259
+        },
+        "serialize_ms": {
+          "n": 927,
+          "p50": 0.369492,
+          "p95": 0.8328801999999998,
+          "p99": 1.4544226800000002,
+          "worst": 4.049152,
+          "mean": 0.43529718878101403
+        },
+        "total_ms": {
+          "n": 927,
+          "p50": 122.829073,
+          "p95": 199.15219899999994,
+          "p99": 236.10915612000005,
+          "worst": 321.432643,
+          "mean": 128.0742865544768
+        }
+      },
+      "errors": []
+    },
+    "direct": {
+      "n": 420,
+      "positive": 420,
+      "negative": 0,
+      "correct": 420,
+      "parsed": 420,
+      "triggered": 0,
+      "semantic": 1.0,
+      "valid": 1.0,
+      "routes": {
+        "fast_grammar": 420
+      },
+      "all_positive_ms": {
+        "n": 420,
+        "p50": 1.1108815,
+        "p95": 1.6819253499999993,
+        "p99": 2.12266681,
+        "worst": 2.572679,
+        "mean": 1.1575916595238094
+      },
+      "ms": {
+        "plan_ms": {
+          "n": 420,
+          "p50": 0.087271,
+          "p95": 0.1124505,
+          "p99": 0.12730732,
+          "worst": 0.139706,
+          "mean": 0.08651220238095239
+        },
+        "trajectory_ms": {
+          "n": 420,
+          "p50": 0.740548,
+          "p95": 1.0536385499999998,
+          "p99": 1.1512684100000001,
+          "worst": 1.245757,
+          "mean": 0.7713376642857143
+        },
+        "serialize_ms": {
+          "n": 420,
+          "p50": 0.2470295,
+          "p95": 0.5935120499999993,
+          "p99": 0.92534711,
+          "worst": 1.19943,
+          "mean": 0.2997417928571428
+        },
+        "total_ms": {
+          "n": 420,
+          "p50": 1.1108815,
+          "p95": 1.6819253499999993,
+          "p99": 2.12266681,
+          "worst": 2.572679,
+          "mean": 1.1575916595238094
+        }
+      },
+      "errors": []
+    },
+    "multi": {
+      "n": 231,
+      "positive": 231,
+      "negative": 0,
+      "correct": 231,
+      "parsed": 231,
+      "triggered": 0,
+      "semantic": 1.0,
+      "valid": 1.0,
+      "routes": {
+        "zh_rewrite": 231
+      },
+      "all_positive_ms": {
+        "n": 231,
+        "p50": 152.550568,
+        "p95": 228.550577,
+        "p99": 250.92159379999998,
+        "worst": 292.0681,
+        "mean": 156.44870689177486
+      },
+      "ms": {
+        "plan_ms": {
+          "n": 231,
+          "p50": 150.672642,
+          "p95": 226.7937405,
+          "p99": 249.2361023,
+          "worst": 290.287914,
+          "mean": 154.61161574891773
+        },
+        "trajectory_ms": {
+          "n": 231,
+          "p50": 1.174443,
+          "p95": 1.5646555,
+          "p99": 1.865635,
+          "worst": 1.912848,
+          "mean": 1.2269808095238095
+        },
+        "serialize_ms": {
+          "n": 231,
+          "p50": 0.522193,
+          "p95": 1.2338665,
+          "p99": 1.9888971999999983,
+          "worst": 2.180777,
+          "mean": 0.6101103333333334
+        },
+        "total_ms": {
+          "n": 231,
+          "p50": 152.550568,
+          "p95": 228.550577,
+          "p99": 250.92159379999998,
+          "worst": 292.0681,
+          "mean": 156.44870689177486
+        }
+      },
+      "errors": []
+    }
+  },
+  "rpc": {
+    "fast_grammar": {
+      "total": {
+        "n": 420,
+        "p50": 4.989819499999999,
+        "p95": 8.868648299999997,
+        "p99": 13.669796080000003,
+        "worst": 22.503099,
+        "mean": 5.64472368095238
+      },
+      "first": {
+        "n": 420,
+        "p50": 3.343146,
+        "p95": 4.626697749999996,
+        "p99": 7.006815100000001,
+        "worst": 21.788653,
+        "mean": 3.5366992809523805
+      },
+      "ok": 420,
+      "routes": {
+        "fast_grammar": 420
+      }
+    },
+    "zh_rewrite": {
+      "total": {
+        "n": 927,
+        "p50": 128.994758,
+        "p95": 207.07940519999997,
+        "p99": 239.0680197,
+        "worst": 298.931715,
+        "mean": 135.15473294174757
+      },
+      "first": {
+        "n": 927,
+        "p50": 127.223627,
+        "p95": 205.74359009999998,
+        "p99": 236.33450642,
+        "worst": 293.254317,
+        "mean": 133.52187553290182
+      },
+      "ok": 927,
+      "routes": {
+        "zh_rewrite": 927
+      }
+    },
+    "reject": {
+      "total": {
+        "n": 864,
+        "p50": 1.727276,
+        "p95": 64.91771979999999,
+        "p99": 169.92350288000003,
+        "worst": 244.906855,
+        "mean": 8.49017902662037
+      },
+      "first": {
+        "n": 864,
+        "p50": 1.4556784999999999,
+        "p95": 64.62264875,
+        "p99": 169.56896542,
+        "worst": 244.532284,
+        "mean": 8.217298702546296
+      },
+      "ok": 864,
+      "routes": {
+        "reject": 864
+      }
+    },
+    "errors": [],
+    "passed": true
+  },
+  "rpc_multi": {
+    "n": 231,
+    "p50": 157.590002,
+    "p95": 232.293496,
+    "p99": 259.2552232,
+    "worst": 298.931715,
+    "mean": 158.8738935194805
+  },
+  "cases_order": [
+    "development",
+    "acceptance",
+    "challenge",
+    "extra_checks",
+    "holdout",
+    "transfer"
+  ],
+  "first_inference_ms": 246.40448,
+  "replay": {
+    "file": {
+      "files": 309,
+      "samples": {
+        "zh_rewrite": 309,
+        "frames": 53044
+      },
+      "actions": {
+        "blink/both": 16,
+        "close_eye/both": 52,
+        "close_eye/left": 16,
+        "close_eye/right": 16,
+        "frown/both": 32,
+        "frown/left": 1,
+        "frown/right": 1,
+        "open_eye/both": 15,
+        "open_eye/left": 3,
+        "open_eye/right": 4,
+        "raise_brow/both": 27,
+        "raise_brow/left": 24,
+        "raise_brow/right": 25,
+        "smile/both": 93,
+        "smile/left": 5,
+        "smile/right": 5,
+        "squint/both": 19,
+        "squint/left": 4,
+        "squint/right": 4,
+        "wink/left": 18,
+        "wink/right": 16
+      }
+    },
+    "rpc": {
+      "files": 449,
+      "samples": {
+        "zh_rewrite": 309,
+        "frames": 83328,
+        "fast_grammar": 140
+      },
+      "actions": {
+        "blink/both": 24,
+        "close_eye/both": 83,
+        "close_eye/left": 27,
+        "close_eye/right": 28,
+        "frown/both": 46,
+        "frown/left": 2,
+        "frown/right": 2,
+        "open_eye/both": 22,
+        "open_eye/left": 4,
+        "open_eye/right": 6,
+        "raise_brow/both": 41,
+        "raise_brow/left": 38,
+        "raise_brow/right": 42,
+        "smile/both": 146,
+        "smile/left": 7,
+        "smile/right": 7,
+        "squint/both": 28,
+        "squint/left": 5,
+        "squint/right": 6,
+        "wink/left": 28,
+        "wink/right": 21
+      }
+    }
+  },
+  "browser": [
+    {
+      "width": 1366,
+      "height": 900,
+      "examples": 8,
+      "channels": 13,
+      "play": true,
+      "step": true,
+      "rejection": true,
+      "custom": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "examples": 8,
+      "channels": 13,
+      "play": true,
+      "step": true,
+      "rejection": true,
+      "custom": true
+    }
+  ],
+  "run_date": "2026-12-16",
+  "time_zone": "Asia/Shanghai",
+  "environment": {
+    "torch": "2.7.1+cu118",
+    "transformers": "4.57.1",
+    "accelerate": "1.10.1",
+    "peft": "0.17.1",
+    "numpy": "2.2.6",
+    "grpcio": "1.78.0",
+    "protobuf": "6.33.6"
+  }
+}

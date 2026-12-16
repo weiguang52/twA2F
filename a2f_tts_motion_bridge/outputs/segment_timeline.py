@@ -80,6 +80,10 @@ def resample_to_times(
             f"left_value shape {left.shape} cannot fill value shape {tail_shape}"
         ) from exc
 
+    if np.array_equal(source_times, target_times):
+        # A pre-sampled timeline requires no interpolation. Preserve copy semantics.
+        return source_values.astype(np.float32)
+
     flat_source = source_values.reshape(len(source_times), -1)
     flat_left = left.reshape(-1)
     flat_result = np.empty((len(target_times), flat_source.shape[1]), dtype=np.float32)

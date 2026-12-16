@@ -18,10 +18,16 @@ class FastFaceTests(unittest.TestCase):
         a=parse_fast_face('左眼眨一下')['actions'][0]
         self.assertEqual((a['strength'],a['attack_ms'],a['hold_ms'],a['release_ms']),(1.,80,40,140))
 
+    def test_sequence_and_numeric_strength(self):
+        actions = parse_fast_face('微笑然后闭眼')['actions']
+        self.assertEqual([(a['action'], a['offset_ms']) for a in actions],
+                         [('smile', 0), ('close_eye', 1500)])
+        self.assertEqual(parse_fast_face('微笑，强度0.7')['actions'][0]['strength'], .7)
+
     def test_no_partial_matching(self):
-        for text in ['不要微笑','微笑然后闭眼','如果我说微笑就闭眼','抬头并抬眉',
+        for text in ['不要微笑','微笑然后','如果我说微笑就闭眼','抬头并抬眉',
                      '微笑但不要眯眼','重复眨眼三次','左眼眨一下右眼保持睁开',
-                     '微笑，强度0.7','像刚得到礼物一样微笑','请不要皱眉','微笑\n闭眼']:
+                     '微笑，强度未知','像刚得到礼物一样微笑','请不要皱眉','微笑\n闭眼']:
             with self.subTest(text=text):self.assertIsNone(parse_fast_face(text))
         for text in ['',None,'微笑保持11秒','微笑保持0.0001秒']:
             with self.subTest(text=text),self.assertRaises(ValueError):parse_fast_face(text)
