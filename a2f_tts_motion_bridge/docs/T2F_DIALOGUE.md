@@ -1,4 +1,4 @@
-# T2F 真实对话与 A2F 回退
+# T2F 真实对话与指令分流
 
 ## 使用方法
 
@@ -28,7 +28,7 @@
 
 新增的姿态见 [expression_poses.py](../motion_core/expression_poses.py)。允许双侧或单侧撇嘴，整脸预设包括生气、委屈、伤心、开心、惊讶、惊喜、调皮、得意和鬼脸。它们使用现有 13 DOF，不改变电机顺序或下颌基线。`.npy` 沿用原项目字典格式，读取 `meta.motor_names` 和 `meta.export_fps`，历史字段名 `motor_values_30fps` 和 `frame_times_30fps` 在 90 Hz 时仍保留。只解码自己信任的服务输出。
 
-## 接入和降级
+## 接入与拒绝处理
 
 发送单个无音频的 `AudioRequest`，设 `end_of_stream=true` 和字符串字段 `meta.prompt`、`meta.export_fps="90"`。`meta.allow_approximation` 只接受 `"true"` 或 `"false"`，默认关闭，不适用于结构化 `face_plan`。Python 的 `allow_approximation` 使用布尔值。开启时仍只允许上文列出的近似。
 
@@ -48,19 +48,23 @@ from a2f_tts_motion_bridge.protocol.voiceagent_generated import ActionImageMedia
 
 for event in stream_expression(
     t2f, a2f, request_id="reply-1",
-    expression_request=expression_request,
+    expression_request=None if is_chat else (expression_request or ""),
     expression=reply_plan.expression,
     reply_audio=lambda: iter(tts_requests),
 ):
     response = event.response
+    if event.reason == "t2f_rejected":
+        break  # 指令未被接受，跳过此次动作
     if response.type == pb.ERROR:
         raise RuntimeError(response.error_msg)
     if response.type == pb.ACTION and response.action_npz:
         consume_motion(event.route, event.reason, response.action_npz)
 ```
 
-- 未提取到指令时直接走 A2F。T2F 在第一段有效动作前拒绝、超时、不可用或空返回时，改走 A2F，使用回复计划的情绪。未知情绪回到中性。
-- 发送过第一段 T2F 动作后不切换来源。取消和认证错误也不触发第二次动作。默认 T2F 整次 RPC 期限 1 秒，可按链路调整 `t2f_timeout`。
+- 上游负责区分聊天和表情指令。仅在确定是日常聊天时传 `expression_request=None`，此时直接使用 A2F 和回复计划的情绪，未知情绪按中性处理。
+- 表情指令传入非空文本。若识别失败、文本缺失且不属于聊天，传空字符串或直接跳过本次调用。空白文本不会启动任何服务。
+- 若 T2F 在首段前拒绝，客户端透传一次 `pb.ERROR`，`route="t2f"`、`reason="t2f_rejected"`，无动作数据。上游可记录原因并结束该次动作处理。直接使用 gRPC 的调用方收到拒绝时也应跳过动作。
+- 指令路径不调用 A2F，也不读取 `reply_audio`。gRPC 超时、不可用、认证失败和取消由调用方处理，空流或中断的轨迹会报错。已有动作时不切换来源。默认 T2F 整次 RPC 期限 1 秒，可按链路调整 `t2f_timeout`。
 - 这是供调用方接入的客户端函数。仅启动两个服务不会自动改动云端路由。审阅页只显示 T2F 结果，拒绝时清空轨迹，不驱动真机。
 
 ## 训练与复现
@@ -81,7 +85,7 @@ OUT=$(mktemp -d)
 
 新数据由旧版复习样本与新增的口语、表情词及拒绝样本组成。25,000 对中 4,781 对为拒绝。反馈句和第一组迁移集提前排除，其余组在训练后独立编写或合成。复合指令可能包含训练见过的短分句。相同输入可复现数据文件，训练权重可能受硬件和运行库影响。RTX 4090 上训练 1,042 步，用时约 475 秒，峰值显存 4,071 MiB。
 
-按 [服务使用说明](FAST_PROMPTS.md) 启动新版 T2F，复现时将 `--rewrite-adapter` 指向新生成的 `$OUT/model/epoch-2`。检查实际服务端口，避免复用旧服务。以下测试要求可信的回环服务，默认端口 50068。要启用真实 A2F 回退测试，需指定已有 ONNX 模型。
+按 [服务使用说明](FAST_PROMPTS.md) 启动新版 T2F，复现时将 `--rewrite-adapter` 指向新生成的 `$OUT/model/epoch-2`。检查实际服务端口，避免复用旧服务。以下测试要求可信的回环服务，默认端口 50068。要启用聊天和指令分流的真实 A2F 测试，需指定已有 ONNX 模型。
 
 ```bash
 A2F_TEST_MODEL="$HOME/data/a2f/audio2face-3d-model/network.onnx" \
@@ -96,7 +100,7 @@ A2F_TEST_MODEL="$HOME/data/a2f/audio2face-3d-model/network.onnx" \
 
 `compare` 在同一份解析代码上逐次加载一种权重。旧版对照使用 `$W/rewrite_132/artifacts/v3/epoch-2` 和 `$W/rewrite_132/data/train3.tsv`。使用已配置 Playwright 的 Node 环境，可运行 `node a2f_tts_motion_bridge/training/rewrite/review_smoke.cjs http://127.0.0.1:18778/`。检查桌面和手机布局、播放、逐帧、错误清空和近似切换。
 
-## 2026-12-18 验证结果
+## 2026-12-18 验证结果（原始版本 `861ea81`）
 
 共 214 项自动化测试通过，含独立 T2F 与实际 A2F ONNX 回环测试。旧版 `8084a5f` 在 9 句反馈上生成 3 条。本版默认生成 8 条，另 1 条需明示允许近似。语义对照的 41 条正例，旧权重通过 17 条，新权重通过 41 条，其中 14 条可直接解析。两者均正确拒绝 53 条反例。
 

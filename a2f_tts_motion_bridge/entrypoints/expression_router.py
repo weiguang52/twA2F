@@ -8,8 +8,6 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 import math
 
-import grpc
-
 from ..motion_core.emotion_control import canonical_emotion
 from ..protocol.voiceagent_generated import ActionImageMediaStream_pb2 as pb
 
@@ -70,7 +68,10 @@ def stream_expression(
     t2f_timeout: float = 1.0,
     audio_timeout: float = 60.0,
 ) -> Iterator[RoutedResponse]:
-    """Stream a single route. Only fall back before the first T2F ACTION.
+    """Select the route once. A rejected command produces only a T2F error.
+
+    Only a chat request may open A2F or consume reply_audio. Transport
+    errors and malformed streams are reported to the caller.
 
     Caller owns the channels. reply_audio must return a fresh, finite stream
     of PCM16 requests (with an end marker) if invoked. Only audio, sample
@@ -86,40 +87,33 @@ def stream_expression(
     for timeout in (t2f_timeout, audio_timeout):
         if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
             raise ValueError('Timeout must be finite and positive')
-    reason = 'chat'
     prompt = (expression_request or '').strip()
-    if prompt:
+    if expression_request is not None:
+        if not prompt:
+            return
         meta = {'prompt': prompt, 'export_fps': '90', 'region': 'all'}
         if allow_approximation:
             meta['allow_approximation'] = 'true'
         req = pb.AudioRequest(request_id=request_id, end_of_stream=True, meta=meta)
-        reason = 'empty_response'
-        started = False
-        call = None
+        call = t2f.StreamSession(iter([req]), timeout=t2f_timeout)
         try:
-            call = t2f.StreamSession(iter([req]), timeout=t2f_timeout)
+            started = False
             for response in call:
                 if not started:
                     if response.type == pb.ERROR:
-                        reason = 't2f_rejected'
-                        break
+                        yield RoutedResponse('t2f', 't2f_rejected', response)
+                        return
                     if response.type != pb.ACTION or not response.action_npz:
-                        break
+                        raise RuntimeError('Expected a T2F action or rejection')
                     started = True
                 yield RoutedResponse('t2f', 'command', response)
                 if response.end_of_response or response.type == pb.ERROR:
                     return
-            if started:
-                raise RuntimeError('Incomplete T2F stream after first action')
-        except grpc.RpcError as exc:
-            # A client cancellation must never start a new motion. Do not
-            # mask authentication failures or retry a partially served command.
-            if started or exc.code() not in (grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED):
-                raise
-            reason = 't2f_timeout' if exc.code() == grpc.StatusCode.DEADLINE_EXCEEDED else 't2f_unavailable'
+            raise RuntimeError('Incomplete T2F stream' if started else 'Empty T2F stream')
         finally:
             if hasattr(call, 'cancel'):
                 call.cancel()
+
     emotion = reply_emotion(expression)
 
     def requests():
@@ -147,7 +141,7 @@ def stream_expression(
     call = a2f.StreamSession(requests(), timeout=audio_timeout)
     try:
         for response in call:
-            yield RoutedResponse('a2f', reason, response)
+            yield RoutedResponse('a2f', 'chat', response)
             if response.end_of_response:
                 return
         raise RuntimeError('Incomplete A2F stream')

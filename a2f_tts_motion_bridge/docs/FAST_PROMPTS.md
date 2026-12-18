@@ -12,7 +12,7 @@ python -m a2f_tts_motion_bridge.entrypoints.generate_prompt_face \
   --prompt '先完全闭眼，保持两秒，然后微笑三秒' --output /tmp/face_direct.npy
 ```
 
-标准语法命中时来源为 `fast_grammar`。口语直达为 `zh_dialogue`，需要小模型时为 `zh_rewrite`。下表口语列建议使用配套改写器。更多组合、近似开关和回退示例见 [真实对话与验收](T2F_DIALOGUE.md)。
+标准语法命中时来源为 `fast_grammar`。口语直达为 `zh_dialogue`，需要小模型时为 `zh_rewrite`。下表口语列建议使用配套改写器。更多组合、近似开关和分流示例见 [真实对话与验收](T2F_DIALOGUE.md)。
 
 | 标准指令 | 口语示例 | 结果 |
 | --- | --- | --- |

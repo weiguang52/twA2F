@@ -6,7 +6,7 @@
 
 - 标准中文直接解析，可在 CPU 上指定强度、起落速度、毫秒时长、先后或并行关系。
 - 支持“挤一下左眼”“摆个生气的表情”“眨眨眼笑一个”和“把左眼闭上，右眼睁大，然后撇撇嘴”。未能直接解析时，使用 Qwen3-0.6B LoRA 改写并校验动作、侧别和参数。
-- [真实对话样例、90 Hz 验收与 A2F 回退](a2f_tts_motion_bridge/docs/T2F_DIALOGUE.md) 介绍客户端接法。默认整句执行或拒绝。鼓腮缺少独立通道，只有显式允许时才可单独呈现委屈表情。
+- [真实对话样例、90 Hz 验收与指令分流](a2f_tts_motion_bridge/docs/T2F_DIALOGUE.md) 介绍客户端接法。指令被拒绝时跳过动作，不启动 A2F。聊天由上游单独选择 A2F。鼓腮缺少独立通道，只有显式允许时才可单独呈现委屈表情。
 - [中文快速路径、服务与可视化](a2f_tts_motion_bridge/docs/FAST_PROMPTS.md) · [初版改写训练记录](a2f_tts_motion_bridge/docs/ZH_REWRITE.md) · [结构化动作协议](a2f_tts_motion_bridge/docs/STANDALONE_PROMPT_FACE.md)
 
 ## 区域提示词表情
