@@ -1,0 +1,449 @@
+{
+  "date": "2026-12-18",
+  "previous_commit": "8084a5f",
+  "training": {
+    "rows": 25000,
+    "seed": 138,
+    "sha256": "c5f3b78ee2f37ab91f174e5ef4f12c6918ed48ea0c3638db1a7dce61ca7217d8",
+    "epochs": 2,
+    "rank": 8,
+    "step": 1042,
+    "batch": 24,
+    "accumulate": 2,
+    "trainable_params": 5046272,
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "torch": "2.7.1+cu118",
+    "seconds": 475.334,
+    "peak_bytes": 4268824064,
+    "rejections": 4781,
+    "adapter_sha256": "e06d169255ce57cd1d34b92f27272e170c9188eb48f97788f73f32c11570d4b0"
+  },
+  "tests": 214,
+  "preview": [
+    {
+      "width": 1366,
+      "height": 900,
+      "field": 9,
+      "approximate": 1,
+      "examples": 8,
+      "channels": 13,
+      "play": true,
+      "step": true,
+      "rejection": true,
+      "custom": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "field": 9,
+      "approximate": 1,
+      "examples": 8,
+      "channels": 13,
+      "play": true,
+      "step": true,
+      "rejection": true,
+      "custom": true
+    }
+  ],
+  "semantic_contrast": {
+    "old": {
+      "positive": {
+        "n": 41,
+        "ok": 17,
+        "routes": {
+          "reject": 24,
+          "zh_dialogue": 14,
+          "zh_rewrite": 3
+        }
+      },
+      "negative": {
+        "n": 53,
+        "ok": 53,
+        "routes": {
+          "reject": 53
+        }
+      }
+    },
+    "new": {
+      "positive": {
+        "n": 41,
+        "ok": 41,
+        "routes": {
+          "zh_rewrite": 27,
+          "zh_dialogue": 14
+        }
+      },
+      "negative": {
+        "n": 53,
+        "ok": 53,
+        "routes": {
+          "reject": 53
+        }
+      }
+    }
+  },
+  "development_first_pass": {
+    "note": "Different development revisions. These corpora were subsequently used as regression suites.",
+    "positive_ok_n": {
+      "transfer": [
+        77,
+        79
+      ],
+      "independent": [
+        49,
+        57
+      ],
+      "spoken": [
+        39,
+        50
+      ],
+      "external": [
+        38,
+        45
+      ],
+      "natural": [
+        51,
+        75
+      ],
+      "context": [
+        39,
+        50
+      ]
+    },
+    "negative_ok_n": {
+      "transfer": [
+        100,
+        101
+      ],
+      "independent": [
+        60,
+        60
+      ],
+      "spoken": [
+        50,
+        50
+      ],
+      "external": [
+        50,
+        50
+      ],
+      "natural": [
+        40,
+        40
+      ],
+      "context": [
+        289,
+        300
+      ]
+    }
+  },
+  "regression": {
+    "warm_loopback": true,
+    "repeats": 3,
+    "requests": 7386,
+    "ok": 7386,
+    "distinct_non_direct_inputs": 1661,
+    "per_round": {
+      "exact": 854,
+      "reject": 940,
+      "reject_opt_in": 654,
+      "strict": 6,
+      "approximate": 6,
+      "expanded": 2
+    },
+    "groups_per_round": {
+      "context/exact": 50,
+      "context/reject": 300,
+      "context/reject_opt_in": 300,
+      "direct/exact": 140,
+      "external/exact": 45,
+      "external/reject": 50,
+      "external/reject_opt_in": 50,
+      "field/approximate": 1,
+      "field/exact": 8,
+      "field/strict": 1,
+      "independent/exact": 57,
+      "independent/reject": 60,
+      "independent/reject_opt_in": 60,
+      "legacy/exact": 309,
+      "legacy/expanded": 2,
+      "legacy/reject": 286,
+      "natural/exact": 75,
+      "natural/reject": 40,
+      "natural/reject_opt_in": 40,
+      "semantics/exact": 41,
+      "semantics/reject": 53,
+      "semantics/reject_opt_in": 53,
+      "spoken/exact": 50,
+      "spoken/reject": 50,
+      "spoken/reject_opt_in": 50,
+      "transfer/approximate": 5,
+      "transfer/exact": 79,
+      "transfer/reject": 101,
+      "transfer/reject_opt_in": 101,
+      "transfer/strict": 5
+    },
+    "routes": {
+      "fast_grammar": {
+        "ok": 456,
+        "n": 456,
+        "total_ms": {
+          "n": 456,
+          "p50": 7.369,
+          "p95": 12.773,
+          "p99": 16.636,
+          "worst": 27.717,
+          "mean": 7.775
+        }
+      },
+      "reject": {
+        "ok": 4800,
+        "n": 4800,
+        "total_ms": {
+          "n": 4800,
+          "p50": 2.238,
+          "p95": 70.855,
+          "p99": 116.916,
+          "worst": 270.446,
+          "mean": 8.663
+        }
+      },
+      "zh_dialogue": {
+        "ok": 837,
+        "n": 837,
+        "total_ms": {
+          "n": 837,
+          "p50": 6.981,
+          "p95": 11.499,
+          "p99": 14.581,
+          "worst": 18.257,
+          "mean": 7.2
+        }
+      },
+      "zh_rewrite": {
+        "ok": 1293,
+        "n": 1293,
+        "total_ms": {
+          "n": 1293,
+          "p50": 151.263,
+          "p95": 230.753,
+          "p99": 291.347,
+          "worst": 393.869,
+          "mean": 153.491
+        }
+      }
+    },
+    "changed_expectations": {
+      "给我做个鬼脸再闭眼": "鬼脸然后闭眼",
+      "嘴角往下压": "撇嘴"
+    },
+    "corpus_sha256": {
+      "field": "5890d9cc1700f8759f38dcecaadb6fe0fb355046db19fc39df07cbd35cd1fe88",
+      "transfer": "f396b35e463a80fc8d09ba1ca1dd77f96ea4e03909495bfd67338a8295494e73",
+      "independent": "f34d9547955cf8e2d1f4bfa19b711f8f2136aa024cf94d0550384346fea0d290",
+      "semantics": "2f5ac42ed867fdf35c6270d9947890cfcf278207ec3f2c5a7b377f698ca5c946",
+      "spoken": "6eab6786d2e576cf9ac236ce65c5f5c878ceadafee81ab60fb852c7695af34a2",
+      "external": "cad33c5474c7615d677b9d0f4763da35bbfbc0d007bbeaa849d53a5412161041",
+      "natural": "f91f04e41472380fa449ff27c83d6e2ec03afe858e11bb542ee127f29fdba2b6",
+      "context": "b823a7045c26bcf3d98d08f5a339ee991438af46b410a6f97e2de99da3e34d60"
+    },
+    "replay": {
+      "files": 862,
+      "samples": {
+        "zh_rewrite": 431,
+        "frames": 150582,
+        "zh_dialogue": 279,
+        "fast_grammar": 152
+      },
+      "actions": {
+        "angry_face/both": 31,
+        "blink/both": 77,
+        "close_eye/both": 91,
+        "close_eye/left": 50,
+        "close_eye/right": 52,
+        "delighted_face/both": 12,
+        "frown/both": 50,
+        "frown/left": 3,
+        "frown/right": 3,
+        "funny_face/both": 15,
+        "happy_face/both": 22,
+        "hurt_face/both": 24,
+        "open_eye/both": 25,
+        "open_eye/left": 27,
+        "open_eye/right": 28,
+        "playful_face/both": 12,
+        "pout/both": 56,
+        "pout/left": 15,
+        "pout/right": 14,
+        "raise_brow/both": 47,
+        "raise_brow/left": 43,
+        "raise_brow/right": 45,
+        "sad_face/both": 15,
+        "smile/both": 212,
+        "smile/left": 8,
+        "smile/right": 9,
+        "smug_face/both": 10,
+        "squint/both": 29,
+        "squint/left": 5,
+        "squint/right": 9,
+        "surprised_face/both": 16,
+        "wink/left": 67,
+        "wink/right": 64
+      }
+    }
+  },
+  "synthetic_variation": {
+    "first_positive_ok_n": [
+      592,
+      600
+    ],
+    "first_negative_ok_n": [
+      600,
+      600
+    ],
+    "final": {
+      "wink": {
+        "ok": 100,
+        "n": 100,
+        "routes": {
+          "zh_dialogue": 93,
+          "zh_rewrite": 7
+        },
+        "total_ms": {
+          "n": 100,
+          "p50": 4.824,
+          "p95": 159.806,
+          "p99": 191.709,
+          "worst": 193.311,
+          "mean": 16.739
+        }
+      },
+      "expression": {
+        "ok": 100,
+        "n": 100,
+        "routes": {
+          "zh_dialogue": 100
+        },
+        "total_ms": {
+          "n": 100,
+          "p50": 8.047,
+          "p95": 9.354,
+          "p99": 9.546,
+          "worst": 9.818,
+          "mean": 8.24
+        }
+      },
+      "pout": {
+        "ok": 100,
+        "n": 100,
+        "routes": {
+          "zh_dialogue": 100
+        },
+        "total_ms": {
+          "n": 100,
+          "p50": 7.394,
+          "p95": 11.03,
+          "p99": 11.532,
+          "worst": 21.365,
+          "mean": 7.639
+        }
+      },
+      "implicit": {
+        "ok": 100,
+        "n": 100,
+        "routes": {
+          "zh_dialogue": 100
+        },
+        "total_ms": {
+          "n": 100,
+          "p50": 8.55,
+          "p95": 9.32,
+          "p99": 10.568,
+          "worst": 11.895,
+          "mean": 8.631
+        }
+      },
+      "parallel": {
+        "ok": 100,
+        "n": 100,
+        "routes": {
+          "zh_dialogue": 77,
+          "zh_rewrite": 23
+        },
+        "total_ms": {
+          "n": 100,
+          "p50": 8.117,
+          "p95": 234.971,
+          "p99": 256.411,
+          "worst": 267.998,
+          "mean": 53.719
+        }
+      },
+      "model": {
+        "ok": 100,
+        "n": 100,
+        "routes": {
+          "zh_rewrite": 100
+        },
+        "total_ms": {
+          "n": 100,
+          "p50": 125.889,
+          "p95": 129.638,
+          "p99": 131.245,
+          "worst": 135.087,
+          "mean": 115.092
+        }
+      },
+      "reject": {
+        "ok": 600,
+        "n": 600,
+        "routes": {
+          "reject": 600
+        },
+        "total_ms": {
+          "n": 600,
+          "p50": 2.433,
+          "p95": 3.679,
+          "p99": 4.275,
+          "worst": 19.413,
+          "mean": 2.58
+        }
+      },
+      "positive": {
+        "ok": 600,
+        "n": 600,
+        "routes": {
+          "zh_dialogue": 470,
+          "zh_rewrite": 130
+        },
+        "total_ms": {
+          "n": 600,
+          "p50": 8.21,
+          "p95": 136.177,
+          "p99": 230.839,
+          "worst": 267.998,
+          "mean": 35.01
+        }
+      },
+      "positive_unseen_slots": {
+        "ok": 585,
+        "n": 585,
+        "routes": {
+          "zh_dialogue": 470,
+          "zh_rewrite": 115
+        },
+        "total_ms": {
+          "n": 585,
+          "p50": 8.173,
+          "p95": 128.616,
+          "p99": 190.837,
+          "worst": 267.998,
+          "mean": 30.485
+        }
+      },
+      "sha256": "954e6b7cd2539fe39a45828fd77545e5773345043821fe3ba813336803e7bbac",
+      "seed": 13892,
+      "errors": []
+    }
+  }
+}

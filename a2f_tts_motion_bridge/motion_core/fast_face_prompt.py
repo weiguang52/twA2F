@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 import re
 
+from .expression_poses import WORDS
 from .standalone_face import face_targets, validate_face_plan
 
 TONES = {'温柔': 'warm', '伤感': 'sad', '愤怒': 'angry', '调皮': 'playful'}
@@ -18,6 +19,7 @@ DEGREES = {
     '完全': 1.0,
 }
 ALIASES = {
+    **{key: (kind, 'both') for key, kind in WORDS.items()},
     '微笑': ('smile', 'both'),
     '皱眉': ('frown', 'both'),
     '抬眉': ('raise_brow', 'both'),
@@ -40,6 +42,7 @@ for zh, side in [('左', 'left'), ('右', 'right')]:
         ('睁大{}眼', 'open_eye'),
         ('眯起{}眼', 'squint'),
         ('{}侧微笑', 'smile'),
+        ('{}侧撇嘴', 'pout'),
     ]:
         ALIASES[pattern.format(zh)] = kind, side
 
@@ -48,9 +51,7 @@ def _choices(items):
     return '|'.join(map(re.escape, sorted(items, key=len, reverse=True)))
 
 
-_ACTION = re.compile(
-    rf'(?:请)?(?:({_choices(TONES)})地?)?(?:({_choices(DEGREES)})地?)?({_choices(ALIASES)})'
-)
+_ACTION = re.compile(rf'(?:请)?(?:({_choices(TONES)})地?)?(?:({_choices(DEGREES)})地?)?({_choices(ALIASES)})')
 _ZH = '零一二三四五六七八九'
 _DIGIT = {ch: str(i) for i, ch in enumerate(_ZH)}
 _DIGIT.update(两='2', 〇='0')
@@ -278,9 +279,9 @@ def action_for(clause):
     attack, sustain, release = 200, 1000, 300
     if kind in ('blink', 'wink'):
         attack, sustain, release = 80, 40, 140
-    elif tone in ('warm', 'sad'):
+    elif tone in ('warm', 'sad') or kind in ('hurt_face', 'sad_face'):
         attack, release = 500, 700
-    elif tone == 'angry':
+    elif tone == 'angry' or kind in ('angry_face', 'surprised_face', 'delighted_face'):
         attack, release = 120, 400
     if clause.speed == '缓慢':
         if kind in ('blink', 'wink'):

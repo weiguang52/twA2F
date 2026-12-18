@@ -18,12 +18,14 @@ from ...motion_core.fast_face_prompt import parse_fast_face
 from ...motion_core.prompt_region import RegionFaceTrack
 
 
-def request(stub, text, gold, i, directory, first):
+def request(stub, text, gold, i, directory, first, *, allow_approximation=False):
     req = pb.AudioRequest(
         request_id=f'audit-{i}',
         end_of_stream=True,
         meta={'prompt': text, 'region': 'all', 'export_fps': '90', 'segment_ms': '640'},
     )
+    if allow_approximation:
+        req.meta['allow_approximation'] = 'true'
     start = time.perf_counter_ns()
     replies = []
     first_ms = None
@@ -55,6 +57,13 @@ def request(stub, text, gold, i, directory, first):
     assert all(c['meta']['segment_index'] == j for j, c in enumerate(chunks))
     assert all(c['meta']['planner_source'] == meta['planner_source'] for c in chunks)
     assert all(c['meta']['standard_prompt'] == meta['standard_prompt'] for c in chunks)
+    if allow_approximation or 'expression_match' in meta:
+        for c, r in zip(chunks, replies):
+            assert c['meta']['expression_match'] == meta['expression_match']
+            assert c['meta']['omitted_actions'] == meta['omitted_actions']
+            if meta['omitted_actions']:
+                assert 'match=approximate omitted=cheek_puff' in r.action_description
+        row.update(match=meta['expression_match'], omitted=meta['omitted_actions'])
     audit(full)
     plan = parse_fast_face(meta['standard_prompt'])
     expected = parse_fast_face(gold) if gold != '-' else None

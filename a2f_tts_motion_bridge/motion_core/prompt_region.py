@@ -166,7 +166,7 @@ class RegionPromptSession:
         times=build_segment_times(0,duration_ms,export_fps)
         full=self.track.export(export_fps,np.tile(self.base,(len(times),1)),np.full(len(times),self.gate))
         if self.resolved is not None:
-            full['meta'].update(planner_source=self.resolved.source, standard_prompt=self.resolved.standard)
+            full['meta'].update(self.resolved.metadata())
         for i,start in enumerate(range(0,duration_ms,segment_ms)):
             end=min(start+segment_ms,duration_ms);final=end==duration_ms
             # One absolute export clock across all segments: no cumulative

@@ -12,7 +12,9 @@ from .settings import MOTOR_CFG, NUM_FEATURES
 from .a2f169_to_arkit52 import ARKIT_52_NAMES
 from ..outputs.npy_segment_exporter import ActionSegment, build_payload_from_recorder, payload_to_npy_bytes
 
-ACTIONS = ('raise_brow', 'frown', 'close_eye', 'open_eye', 'squint', 'smile', 'blink', 'wink', 'sad_brow')
+from .expression_poses import POSES, pose_targets
+
+ACTIONS = ('raise_brow', 'frown', 'close_eye', 'open_eye', 'squint', 'smile', 'blink', 'wink', 'sad_brow', *POSES)
 TONES = ('neutral', 'warm', 'sad', 'angry', 'playful')
 SYSTEM = '''你是独立机器人表情指令解析器，只输出JSON。
 格式严格为 {"actions":[{"action":"smile","side":"both","strength":0.6,"tone":"warm","attack_ms":300,"hold_ms":1000,"release_ms":400,"offset_ms":0}],"unsupported":false}。
@@ -67,6 +69,8 @@ def validate_face_plan(raw):
 
 def face_targets(action):
     kind, strength, tone = action['action'], action['strength'], action['tone']
+    if kind in POSES:
+        return pose_targets(action)
     if kind in ('blink', 'wink'):
         return targets(dict(action, action='close_eye'))
     if kind not in ('smile', 'sad_brow'):

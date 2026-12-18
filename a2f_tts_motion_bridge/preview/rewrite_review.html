@@ -34,6 +34,11 @@ aside{display:grid;gap:12px}.box{padding:16px 19px}.sub{color:var(--soft);font-s
 .channel output{text-align:right}.channel:nth-child(5),.channel:nth-child(9),.channel:nth-child(13){margin-top:6px}
 #channels{margin-top:9px}.stack{margin-top:11px}footer{margin-top:16px;color:var(--soft);font-size:13px}
 @media(max-width:800px){main{padding:13px}.grid{grid-template-columns:1fr}header{margin-bottom:13px}header .minor{display:none}h1{font-size:19px}.request{padding:12px}form button{padding:12px}form input{font-size:15px;padding:12px 10px}.caption{bottom:5px;left:9px;font-size:10px}.tag{font-size:11px;right:10px;top:8px}.controls{padding:11px}.row{gap:7px}.action{grid-template-columns:88px 1fr 72px}}
+.options{margin-top:11px;justify-content:space-between}
+summary{cursor:pointer}.options details[open]{flex-basis:100%}
+#field button{padding:5px 9px}#field button[aria-pressed=true]{color:#9bf8cf;border-color:#76c9ab}
+#status.approx{color:#ffd18f}#status{overflow-wrap:anywhere}
+@media(max-width:540px){#field .minor{flex-basis:100%}#field{gap:5px}#field button{font-size:12px;padding:5px 7px}}
 </style>
 </head>
 <body>
@@ -41,7 +46,11 @@ aside{display:grid;gap:12px}.box{padding:16px 19px}.sub{color:var(--soft);font-s
 <header><h1><b>T2F</b>中文表情审阅</h1><span class="minor">Qwen3-0.6B · LoRA　/　90 Hz　/　13 个自由度</span></header>
 <section class="panel request">
 <form id="form"><input id="text" maxlength="256" required autocomplete="off" aria-label="中文表情指令" value="先把双眼闭紧两秒，再微笑三秒钟"><button class="accent" id="go">生成表情</button></form>
-<div class="chips" id="examples"><span class="minor">试一试</span></div>
+<div class="chips" id="field"><span class="minor">现场 9 例</span></div>
+<div class="row options">
+<label><input type="checkbox" id="approx"> 允许用委屈脸近似第 8 例，省略鼓腮</label>
+<details><summary class="minor">其他示例</summary><div class="chips" id="examples"></div></details>
+</div>
 </section>
 <div class="grid">
 <section class="panel">
@@ -75,7 +84,9 @@ const $=id=>document.getElementById(id),ctx=$('face').getContext('2d');
 const neutral=A2F.NAMES.map(n=>n==='jaw_y'?0:.5),clamp=x=>Math.max(0,Math.min(1,x));
 let data=null,time=0,playing=false,last=0,busy=false;
 const bars=[],actions=[];
-const labels={smile:'微笑',raise_brow:'抬眉',frown:'皱眉',close_eye:'闭眼',open_eye:'睁大眼',squint:'眯眼',blink:'眨眼',wink:'眨眼',sad_brow:'悲伤眉'};
+const labels={smile:'微笑',raise_brow:'抬眉',frown:'皱眉',close_eye:'闭眼',open_eye:'睁大眼',squint:'眯眼',blink:'眨眼',wink:'眨眼',sad_brow:'悲伤眉',
+  angry_face:'生气',hurt_face:'委屈',happy_face:'开心',sad_face:'伤心',surprised_face:'惊讶',
+  delighted_face:'惊喜',playful_face:'调皮',smug_face:'得意',funny_face:'鬼脸',pout:'撇嘴'};
 /* FACE_DRAWING */
 function child(parent,name,text='',style=''){
     const node=document.createElement(name);node.textContent=text;node.className=style;parent.append(node);return node;
@@ -117,7 +128,8 @@ function show(next){
     $('frames').textContent='90 Hz · '+data.n+' 帧';
     const m=data.meta;
     $('standard').textContent=m.standard_prompt;
-    $('route').textContent=m.planner_source==='zh_rewrite'?'口语改写 → 快速解析':'直接命中快速路径';
+    $('route').textContent=m.expression_match==='approximate'?'近似动作':
+        m.planner_source==='zh_rewrite'?'口语改写 → 快速解析':m.planner_source==='zh_dialogue'?'口语直接解析':'直接命中快速路径';
     $('elapsed').textContent=(m.generation_s*1000).toFixed(1)+' ms';
     for(const a of m.face_plan){
         const start=a.offset_ms,end=start+a.attack_ms+a.hold_ms+a.release_ms;
@@ -131,16 +143,24 @@ function show(next){
         actions.push({row,start,end});
     }
     $('status').textContent='右侧为开始时间，悬停查看各阶段时长。';
+    if(m.expression_match==='approximate'){
+        $('status').className='approx';
+        $('status').textContent='仅生成委屈脸。当前 13 个自由度无法鼓腮，已省略该动作。';
+    }else if(m.face_plan.some(a=>a.action==='funny_face')){
+        $('status').textContent='鬼脸使用左右不对称的眉眼和嘴角组合。';
+    }else if(m.face_plan.some(a=>a.action==='close_eye' && a.strength<1)){
+        $('status').textContent='普通闭眼按指定强度执行。若要眼睑完全合拢，请说“闭紧”或“完全闭眼”。';
+    }
     render();playback(true);
 }
 async function generate(){
     if(busy)return;
     const text=$('text').value.trim();if(!text)return;
-    busy=true;clear();$('go').disabled=true;$('text').disabled=true;
-    for(const b of $('examples').querySelectorAll('button')){b.disabled=true;b.setAttribute('aria-pressed',String(b.dataset.prompt===text))}
+    busy=true;clear();$('approx').disabled=true;$('go').disabled=true;$('text').disabled=true;
+    for(const b of document.querySelectorAll('.chips button')){b.disabled=true;b.setAttribute('aria-pressed',String(b.dataset.prompt===text))}
     $('status').className='sub';$('status').textContent='正在生成…';$('standard').textContent=text;$('route').textContent='正在解析';
     try{
-        const res=await fetch('/motion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text}),signal:AbortSignal.timeout(15000)});
+        const res=await fetch('/motion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,allow_approximation:$('approx').checked}),signal:AbortSignal.timeout(15000)});
         if(!res.ok)throw Error(await res.text());
         const next=A2F.prepare(A2F.parse(await res.arrayBuffer()));
         if(next.outOfRange||Math.abs(next.fps-90)>.1)throw Error('输出通道或采样率异常。');
@@ -149,20 +169,33 @@ async function generate(){
         clear();$('route').textContent='未生成动作';$('status').className='error';
         $('status').textContent=e instanceof TypeError||e.name==='TimeoutError'?'服务暂时无法连接，请检查隧道或稍后重试。':e.message;
     }finally{
-        busy=false;$('go').disabled=false;$('text').disabled=false;
-        for(const b of $('examples').querySelectorAll('button'))b.disabled=false;
+        busy=false;$('approx').disabled=false;$('go').disabled=false;$('text').disabled=false;
+        for(const b of document.querySelectorAll('.chips button'))b.disabled=false;
     }
 }
+const field=[
+    ['1 挤左眼','挤一下左眼'],['2 闭眼再笑','先把双眼闭紧两秒，再微笑三秒钟'],
+    ['3 鬼脸','做个鬼脸'],['4 生气','摆个生气的表情'],
+    ['5 左闭右睁再撇嘴','把左眼闭上，右眼睁大，然后撇撇嘴'],
+    ['6 慢眨眼','来个慢眨眼'],['7 眨眼笑','眨眨眼笑一个'],
+    ['8 鼓腮装委屈','把腮帮子鼓起来装作很委屈的样子'],['9 皱眉','皱一下眉头']
+];
 const examples=[
     ['先闭眼再微笑',$('text').value],['左眉与右眼','把左眉挑起来同时把右眼闭上'],
     ['调皮眨眼','调皮地眨眨右眼睛'],['眯眼微笑','一边眯眼一边笑'],
     ['三段动作','先挑一下右眉，接着笑一笑，最后眨下眼睛'],
     ['直接解析','轻轻闭上左眼，保持两秒'],['否定指令','请不要眨眼'],['日常聊天','今天天气怎么样']
 ];
-for(const [title,prompt] of examples){
-    const b=child($('examples'),'button',title);b.dataset.prompt=prompt;b.title=prompt;
+for(const [id,items] of [['field',field],['examples',examples]])for(const [title,prompt] of items){
+    const b=child($(id),'button',title);b.dataset.prompt=prompt;b.title=prompt;
     b.onclick=()=>{$('text').value=prompt;generate()};
 }
+$('approx').onchange=()=>{
+    if(data?.meta?.expression_match==='approximate'&&!$('approx').checked){
+        clear();$('elapsed').textContent='— ms';$('standard').textContent='—';$('route').textContent='已关闭近似';
+        $('status').className='sub';$('status').textContent='重新生成将按严格模式执行。';
+    }
+};
 $('form').onsubmit=e=>{e.preventDefault();generate()};
 $('play').onclick=()=>playback(!playing);
 $('seek').oninput=()=>{time=+$('seek').value;last=performance.now();render()};

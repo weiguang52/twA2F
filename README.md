@@ -5,8 +5,9 @@
 日常语音继续使用 A2F。上游识别出明确动作指令后，可向独立 T2F 服务发送文本，例如“先把双眼闭紧两秒，再微笑三秒钟”。生成器输出完整的 90 Hz、13 DOF 轨迹。左右方向按机器人自身定义。上游负责选择运动源和控制权切换。
 
 - 标准中文直接解析，可在 CPU 上指定强度、起落速度、毫秒时长、先后或并行关系。
-- 口语未命中时，可用经过 LoRA 训练的 Qwen3-0.6B 改写动作，再由同一套语法验证和执行。拒绝时整句无动作输出。
-- [中文快速路径、服务与可视化](a2f_tts_motion_bridge/docs/FAST_PROMPTS.md) · [训练步骤与实测报告](a2f_tts_motion_bridge/docs/ZH_REWRITE.md) · [结构化动作协议](a2f_tts_motion_bridge/docs/STANDALONE_PROMPT_FACE.md)
+- 支持“挤一下左眼”“摆个生气的表情”“眨眨眼笑一个”和“把左眼闭上，右眼睁大，然后撇撇嘴”。未能直接解析时，使用 Qwen3-0.6B LoRA 改写并校验动作、侧别和参数。
+- [真实对话样例、90 Hz 验收与 A2F 回退](a2f_tts_motion_bridge/docs/T2F_DIALOGUE.md) 介绍客户端接法。默认整句执行或拒绝。鼓腮缺少独立通道，只有显式允许时才可单独呈现委屈表情。
+- [中文快速路径、服务与可视化](a2f_tts_motion_bridge/docs/FAST_PROMPTS.md) · [初版改写训练记录](a2f_tts_motion_bridge/docs/ZH_REWRITE.md) · [结构化动作协议](a2f_tts_motion_bridge/docs/STANDALONE_PROMPT_FACE.md)
 
 ## 区域提示词表情
 

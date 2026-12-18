@@ -1,6 +1,8 @@
 """Loopback-only T2F review UI. No user-supplied files or robot connection."""
 
 import argparse
+import grpc
+from ..entrypoints.prompt_region_client import fetch_motion
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -33,9 +35,15 @@ def page():
 
 
 class ReviewServer(ThreadingHTTPServer):
-    def __init__(self, port, rewriter):
+    def __init__(self, port, rewriter, rpc_port=None):
+        self.rpc_port = rpc_port
         self.rewriter = rewriter
         self.html = page()
+        if rpc_port is not None:
+            self.html = self.html.replace(
+                '耗时包括解析、改写与轨迹生成，不含传输和页面绘制。'.encode(),
+                '耗时包括本机 gRPC 调用、全部轨迹分段的接收和拼接，不含网页传输和绘制。'.encode(),
+            )
         self.busy = threading.BoundedSemaphore(1)
         super().__init__(('127.0.0.1', port), Handler)
 
@@ -97,7 +105,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(413, '请输入更短的指令。')
             self.connection.settimeout(10)
             raw = json.loads(self.rfile.read(length).decode('utf-8'))
-            if not isinstance(raw, dict) or set(raw) != {'text'} or not isinstance(raw['text'], str):
+            if (
+                not isinstance(raw, dict)
+                or set(raw) - {'text', 'allow_approximation'}
+                or not isinstance(raw.get('text'), str)
+                or type(raw.get('allow_approximation', False)) is not bool
+            ):
                 raise ValueError('Bad input')
             text = raw['text'].strip()
             if not 0 < len(text) <= 256:
@@ -106,34 +119,49 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(429, '正在生成另一段表情，请稍后重试。')
             try:
                 start = time.perf_counter()
-                result = resolve_prompt(text, rewriter=self.server.rewriter)
-                plan_time = time.perf_counter()
-                payload = RegionFaceTrack(result.plan).export(90)
-                payload['meta'].update(
-                    prompt=text,
-                    standard_prompt=result.standard,
-                    planner_source=result.source,
-                    planning_ms=(plan_time - start) * 1000,
-                    generation_s=time.perf_counter() - start,
-                )
+                allow = raw.get('allow_approximation', False)
+                if self.server.rpc_port is not None:
+                    payload = fetch_motion(
+                        f'127.0.0.1:{self.server.rpc_port}', text, timeout=8, allow_approximation=allow
+                    )
+                else:
+                    result = resolve_prompt(text, rewriter=self.server.rewriter, allow_approximation=allow)
+                    elapsed = time.perf_counter() - start
+                    payload = RegionFaceTrack(result.plan).export(90)
+                    payload['meta'].update(prompt=text, **result.metadata(), planning_ms=elapsed * 1000)
+                payload['meta']['generation_s'] = time.perf_counter() - start
                 data = payload_to_npy_bytes(payload)
             finally:
                 self.server.busy.release()
-        except (ValueError, TypeError):
+        except grpc.RpcError:
+            return self._send(503, '本机表情服务暂时不可用。')
+        except (ValueError, TypeError) as exc:
+            if str(exc) == 'Unsupported cheek inflation':
+                return self._send(
+                    422, '未执行。没有鼓腮通道。第 8 例可勾选近似后重新生成，或直接输入“摆个委屈的表情”。'
+                )
             return self._send(422, '未执行。请明确指定动作、左右侧和时长，多个动作请用“然后”或“同时”连接。')
         return self._send(200, data, 'application/octet-stream')
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--base', required=True)
-    p.add_argument('--rewrite-adapter', required=True)
+    p.add_argument('--rpc-port', type=int, help='Use trusted operator-owned T2F gRPC on 127.0.0.1')
+    p.add_argument('--base')
+    p.add_argument('--rewrite-adapter')
     p.add_argument('--device', default='cuda:0')
     p.add_argument('--port', type=int, default=18772)
     args = p.parse_args()
-    model = FaceRewriter(args.base, args.rewrite_adapter, args.device)
-    resolve_prompt('给我笑一个', rewriter=model)
-    with ReviewServer(args.port, model) as server:
+    if args.rpc_port is not None:
+        if args.base or args.rewrite_adapter or not 1 <= args.rpc_port <= 65535:
+            p.error('Use --rpc-port 1..65535 without model paths')
+        model = None
+    else:
+        if not args.base or not args.rewrite_adapter:
+            p.error('Use --base and --rewrite-adapter, or --rpc-port')
+        model = FaceRewriter(args.base, args.rewrite_adapter, args.device)
+        resolve_prompt('给我笑一个', rewriter=model)
+    with ReviewServer(args.port, model, args.rpc_port) as server:
         print(f'http://127.0.0.1:{server.server_port}/', flush=True)
         server.serve_forever()
 

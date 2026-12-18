@@ -4,14 +4,16 @@ The neural model never generates motor values or timestamps. All model text is
 untrusted and must pass the same grammar as a direct request.
 """
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
 import re
 
-from .fast_face_prompt import Clause, action_for, action_words, parse_fast_face, split_commands
+from .fast_face_prompt import Clause, action_for, action_words, parse_fast_face
 from .prompt_context import validate_prompt_context
+from .dialogue_face import dialogue_clauses, model_pose
 
 REJECT = '拒绝'
 FORMAT = 'zh-face-rewrite-v1'
@@ -104,6 +106,15 @@ class ResolvedPrompt:
     plan: dict | str
     source: str
     standard: str | None = None
+    omitted: tuple[str, ...] = ()
+
+    def metadata(self):
+        return dict(
+            planner_source=self.source,
+            standard_prompt=self.standard,
+            expression_match='approximate' if self.omitted else 'exact',
+            omitted_actions=list(self.omitted),
+        )
 
 
 # Guardrails for an action endpoint. The caller still owns conversation routing.
@@ -127,16 +138,14 @@ _UNSUPPORTED = re.compile(
     r'|慢|缓缓|飞快|快点儿再|忽快|渐渐|逐渐|越来|一下比一下|无穷|永不|每次|轮流|分别|一会儿|两下|两次|几下'
     r'|负|[+−~～%％=]|持续|保持|停留|维持|大约|大概|至少|至多|最多|超过|秒|分钟|小时|强度|百分'
 )
-_REQUEST = re.compile(
-    r'^(?:请|麻烦|能|可以|可否|你能|你可以|给我|帮我|让|我要你|我想|我希望|来个|帮忙|试试)'
-)
+_REQUEST = re.compile(r'^(?:请|麻烦|能|可以|可否|你能|你可以|给我|帮我|让|我要你|我想|我希望|来个|帮忙|试试)')
 _ACTION_CUE = {
     'smile': r'笑|嘴角',
     'frown': r'皱|蹙|眉.*[压拧紧挤聚锁绷结]|拧.*眉',
     'raise_brow': r'眉.*[提扬上翘抬挑高]|[提扬抬挑].*眉',
     'sad_brow': r'八字眉|内眉|眉尾',
     'blink': r'眨|一闭一开',
-    'wink': r'眨',
+    'wink': r'眨|挤|使.*眼色',
     'close_eye': r'闭|合',
     'open_eye': r'睁|瞪|眼.*张大',
     'squint': r'眯|眼.*[窄缝]',
@@ -147,9 +156,7 @@ _SIDES = {'左': 'left', '右': 'right'}
 def check_clause(text):
     if not 0 < len(text) <= MAX_CHARS:
         raise ValueError('Expected a short action clause')
-    phrase = re.sub(
-        r'^(?:(?:小?机器人|小助手|小助理)[，,]?|下一个动作(?:就)?|接下来的动作(?:是)?)', '', text
-    )
+    phrase = re.sub(r'^(?:(?:小?机器人|小助手|小助理)[，,]?|下一个动作(?:就)?|接下来的动作(?:是)?)', '', text)
     phrase = re.sub(r'(?:就(?:可以|行|好)了|就够了|就行啦)$', '', phrase)
     # A demonstration request is still an imperative. Keep the complete action.
     demo = re.fullmatch(r'(?:让我|给我)看看你(.+)是什么样子[？?]?', phrase)
@@ -191,9 +198,7 @@ def check_clause(text):
 # Pin explicit modifiers independently of the predicted action. The model can
 # confuse a narrow eye shape with a request for a small movement, or mistake
 # the size in 睁大一点 for a large movement.
-_SOFT = re.compile(
-    r'稍微|轻轻|轻微|略微|微微|稍稍|小幅|轻柔|淡淡|浅笑|浅浅|一丝|一丢丢|轻笑|带点笑|露出点笑'
-)
+_SOFT = re.compile(r'稍微|轻轻|轻微|略微|微微|稍稍|小幅|轻柔|淡淡|浅笑|浅浅|一丝|一丢丢|轻笑|带点笑|露出点笑')
 _PARTIAL = re.compile(r'一点|一些|点儿|[大高开翘提扬圆小低轻笑抬眯](?:点|些)')
 _FIRM = re.compile(r'用力|明显|使劲|大幅|重重|灿烂|大大的|紧皱|皱紧|紧锁|打结|绷紧|皱成一团')
 _FULL = re.compile(r'完全|最大|闭紧|紧闭|彻底|全力|极限|全(?:部)?(?:闭|合)|最开')
@@ -240,7 +245,14 @@ def verify_rewrite(raw, standard):
     action = action_for(Clause(standard, False))
     if action is None:
         raise ValueError('Rewriter did not produce a single standard action')
-    if not re.search(_ACTION_CUE[action['action']], raw):
+    expected = model_pose(raw)
+    if expected is not None:
+        # The model cannot change the requested intent, robot side or amplitude.
+        if action != action_for(Clause(expected, False)):
+            raise ValueError('Rewriter changed expression or its modifiers')
+        return expected
+    cue = _ACTION_CUE.get(action['action'])
+    if not cue or not re.search(cue, raw):
         raise ValueError('Rewritten action is not grounded in the input')
     if action['action'] in ('raise_brow', 'frown') and re.search(r'八字眉|内眉.*外眉|眉头.*眉尾', raw):
         raise ValueError('Ambiguous brow contour')
@@ -252,13 +264,20 @@ def verify_rewrite(raw, standard):
     return _bind_modifiers(raw, standard)
 
 
-def rewrite_prompt(text, rewriter):
-    clauses = split_commands(text)
+def _resolve_clauses(clauses, omitted, rewriter=None, lock=None):
     if not clauses:
         raise ValueError('Incomplete action sequence')
-    pending = [c.text for c in clauses if action_for(c) is None]
-    model_text = [check_clause(raw) for raw in pending]
-    outputs = rewriter.rewrite_batch(model_text)
+    known = [action_for(c) is not None for c in clauses]
+    pending = [c.text for c, valid in zip(clauses, known) if not valid]
+    if pending and rewriter is None:
+        return None
+    # Validate the entire request before inference. Preserve the original
+    # single-action validator for the legacy training and evaluation corpus.
+    model_text = [raw if model_pose(raw) else check_clause(raw) for raw in pending]
+    outputs = []
+    if pending:
+        with lock if lock is not None else nullcontext():
+            outputs = rewriter.rewrite_batch(model_text)
     if not isinstance(outputs, (list, tuple)) or len(outputs) != len(pending):
         raise ValueError('Rewrite count mismatch')
     replacements = iter(verify_rewrite(raw, standard) for raw, standard in zip(model_text, outputs))
@@ -266,29 +285,48 @@ def rewrite_prompt(text, rewriter):
     for i, c in enumerate(clauses):
         if i:
             parts.append('；同时' if c.parallel else '；然后')
-        parts.append(c.render(c.text if action_for(c) else next(replacements)))
+        parts.append(c.render(c.text if known[i] else next(replacements)))
     standard = ''.join(parts)
     plan = parse_fast_face(standard)
     if plan is None or len(plan['actions']) != len(clauses):
         raise ValueError('Rewritten plan failed grammar validation')
-    return ResolvedPrompt(plan, 'zh_rewrite', standard)
+    return ResolvedPrompt(plan, 'zh_rewrite' if pending else 'zh_dialogue', standard, omitted)
 
 
-def resolve_prompt(text, *, rewriter=None, planner=None, fast=True, lock=None):
+def direct_prompt(text, *, allow_approximation=False):
+    """CPU-only. Return None on a miss without creating a model or locking one."""
+    return _fast_or_rewrite(text, None, allow_approximation)
+
+
+def _fast_or_rewrite(text, rewriter, allow_approximation, lock=None):
+    validate_prompt_context(text)
+    if type(allow_approximation) is not bool:
+        raise ValueError('allow_approximation must be a boolean')
+    plan = parse_fast_face(text)
+    if plan is not None:
+        return ResolvedPrompt(plan, 'fast_grammar', text)
+    return _resolve_clauses(*dialogue_clauses(text, allow_approximation), rewriter=rewriter, lock=lock)
+
+
+def rewrite_prompt(text, rewriter, *, allow_approximation=False):
+    """Retain the original Python entry point for Chinese rewriting."""
+    return resolve_prompt(text, rewriter=rewriter, allow_approximation=allow_approximation)
+
+
+def resolve_prompt(text, *, rewriter=None, planner=None, fast=True, lock=None, allow_approximation=False):
     """One entry point for CLI, Python and RPC, with mutually exclusive fallbacks."""
-    from contextlib import nullcontext
-
     if rewriter is not None and planner is not None:
         raise ValueError('Choose either a rewriter or a full planner')
-    validate_prompt_context(text)
     if fast or rewriter is not None:
-        plan = parse_fast_face(text)
-        if plan is not None:
-            return ResolvedPrompt(plan, 'fast_grammar', text)
-    with lock if lock is not None else nullcontext():
-        if rewriter is not None:
-            return rewrite_prompt(text, rewriter)
-        if planner is not None:
+        result = _fast_or_rewrite(text, rewriter, allow_approximation, lock)
+        if result is not None:
+            return result
+    else:
+        validate_prompt_context(text)
+        if allow_approximation is not False:
+            raise ValueError('Approximation requires Chinese fast prompts')
+    if planner is not None:
+        with lock if lock is not None else nullcontext():
             plan, _ = planner.parse(text)
-            return ResolvedPrompt(plan, 'qwen3')
+        return ResolvedPrompt(plan, 'qwen3')
     raise ValueError('No matching command; configure a rewriter or planner')

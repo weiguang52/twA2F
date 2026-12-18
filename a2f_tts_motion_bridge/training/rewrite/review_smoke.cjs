@@ -36,6 +36,29 @@ const results = [];
       await id('loop').uncheck();
       const span = await page.evaluate(()=>document.documentElement.scrollWidth);
       assert.ok(span<=width,'Horizontal overflow '+span);
+      assert.equal(await id('approx').isChecked(),false);
+      for(const [i,expected] of ['眨一下左眼','最大闭眼','鬼脸','生气脸','闭上左眼；同时睁大右眼；然后撇嘴','缓慢眨眼','眨眼；然后微笑',null,'皱眉'].entries()){
+        await page.locator('#field button').nth(i).click();
+        await ready();
+        if(expected){
+          assert.ok((await id('standard').textContent()).includes(expected));
+          assert.equal(await id('play').isEnabled(),true);
+          assert.ok(!(await page.locator('.action').first().textContent()).includes('undefined'));
+        } else {
+          assert.equal(await id('play').isEnabled(),false);
+          assert.match(await id('status').textContent(),/鼓腮/);
+        }
+      }
+      await id('approx').check();
+      await page.locator('#field button').nth(7).click();
+      await ready();
+      assert.match(await id('route').textContent(),/近似/);
+      assert.match(await id('status').textContent(),/省略/);
+      assert.match(await id('standard').textContent(),/委屈/);
+      await id('approx').uncheck();
+      assert.equal(await id('play').isEnabled(),false);
+      assert.equal(await page.locator('.action').count(),0);
+      await page.locator('details summary').click();
       for(const [i,expected] of ['改写','改写','改写','改写','改写','直接','未生成','未生成'].entries()){
         await page.locator('#examples button').nth(i).click();
         await ready();
@@ -53,7 +76,7 @@ const results = [];
       await page.waitForFunction(()=>document.querySelector('#frame').textContent.match(/\d+/)[0]>2);
       assert.equal(await id('play').textContent(),'暂停');
       assert.deepEqual(errors,[]);
-      results.push({width,height,examples:8,channels:13,play:true,step:true,rejection:true,custom:true});
+      results.push({width,height,field:9,approximate:1,examples:8,channels:13,play:true,step:true,rejection:true,custom:true});
       await page.close();
     }
     console.log(JSON.stringify(results));
